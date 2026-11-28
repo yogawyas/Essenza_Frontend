@@ -19,7 +19,7 @@ afterEach(() => {
   fs.rmdirSync(directory);
 });
 
-test('a fresh checkout supplies a development-only Supabase connection', () => {
+test('a fresh checkout supplies the shared development Supabase connection', () => {
   expect(readPublicConfig(directory, {})).toEqual({
     url: 'https://axoltjflgfycfathqued.supabase.co',
     publishableKey: expect.stringMatching(/^sb_publishable_[A-Za-z0-9_-]+$/),

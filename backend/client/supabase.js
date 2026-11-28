@@ -35,9 +35,6 @@ export function getSupabase() {
   if (publicConfig.error) {
     throw new Error(publicConfig.error);
   }
-  if (publicConfig.developmentDefault && !__DEV__) {
-    throw new Error('Configure an explicit Supabase project for this build.');
-  }
   if (!publicConfig.url) {
     if (__DEV__) {
       return null;

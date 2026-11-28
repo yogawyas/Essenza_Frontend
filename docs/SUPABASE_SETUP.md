@@ -2,7 +2,7 @@
 
 ## Jalankan setelah fetch
 
-Checkout `Essenza-MCP`, jalankan `npm ci` dengan Node 22.11 atau lebih baru, lalu rebuild Android atau iOS. Debug build langsung memakai project Supabase development bersama. Konfigurasinya berisi Project URL dan **publishable key**, dengan akses data dibatasi oleh RLS. Migrasi `20261124123447` sudah diterapkan di project tersebut.
+Checkout `Essenza-MCP`, jalankan `npm ci` dengan Node 22.11 atau lebih baru, lalu rebuild Android atau iOS. Debug dan release build otomatis memakai project Supabase development bersama jika tidak ada konfigurasi lain. Konfigurasinya berisi Project URL dan **publishable key**, dengan akses data dibatasi oleh RLS. Migrasi `20261124123447` sudah diterapkan di project tersebut.
 
 Setiap anggota tim masuk memakai akun sendiri. Google Provider perlu diaktifkan satu kali oleh pemilik project. Setelah itu, anggota tim dapat login Google tanpa menyalin Client Secret atau mengubah konfigurasi lokal.
 
@@ -54,7 +54,7 @@ Di terminal kedua, ulangi tiga baris pengaturan environment lalu jalankan build.
 npm.cmd run android -- --port 8083 --no-packager --active-arch-only
 ```
 
-Untuk mode demo lokal, set `ESSENZA_LOCAL_DEMO=true` di `.env` pada debug build. Kredensial demo ada di [AUTH_DEVELOPMENT.md](AUTH_DEVELOPMENT.md). Release build memerlukan konfigurasi HTTPS eksplisit. Siapkan signing key produksi sendiri sebelum distribusi Android karena konfigurasi Gradle bawaan memakai debug key.
+Untuk mode demo lokal, set `ESSENZA_LOCAL_DEMO=true` di `.env` pada debug build. Kredensial demo ada di [AUTH_DEVELOPMENT.md](AUTH_DEVELOPMENT.md). Release build otomatis memakai project development jika tidak dikonfigurasi lain; untuk produksi, atur URL HTTPS dan publishable key project produksi di `.env` sebelum build. Siapkan signing key produksi sendiri sebelum distribusi Android karena konfigurasi Gradle bawaan memakai debug key.
 
 ## Kontrak API dan penyimpanan
 
