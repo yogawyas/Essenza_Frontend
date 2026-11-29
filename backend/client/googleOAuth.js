@@ -1,4 +1,5 @@
 import { Linking } from 'react-native';
+import { createHttpFetch } from './http';
 import { ensurePkceCrypto } from './pkceCrypto';
 
 export const GOOGLE_REDIRECT_URL = 'com.essenza.app://auth/callback';
@@ -92,13 +93,11 @@ export class GoogleOAuth {
   }
 
   async requireEnabledProvider() {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 10000);
+    const request = createHttpFetch({ baseUrl: this.projectUrl });
     let settings;
     try {
-      const response = await fetch(this.projectUrl + '/auth/v1/settings', {
+      const response = await request(this.projectUrl + '/auth/v1/settings', {
         headers: { apikey: this.publishableKey },
-        signal: controller.signal,
       });
       if (!response.ok) {
         throw new Error('Could not read provider settings.');
@@ -106,8 +105,6 @@ export class GoogleOAuth {
       settings = await response.json();
     } catch {
       throw new Error('Could not connect to Google sign-in. Try again.');
-    } finally {
-      clearTimeout(timeout);
     }
     if (settings?.external?.google !== true) {
       throw new Error(

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { memo, useCallback, useEffect, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -38,6 +38,52 @@ const categories = [
 ];
 const isCategory = value =>
   categories.some(category => category.value === value);
+
+const SearchPerfumeCard = memo(function SearchPerfumeCard({
+  fragrance,
+  saved,
+  bottleSize,
+  onOpen,
+  onToggle,
+}) {
+  return (
+    <View style={styles.card}>
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={'View ' + fragrance.name}
+        onPress={() => onOpen(fragrance.id)}
+        style={styles.cardLink}
+      >
+        <View style={styles.photo}>
+          {fragrance.photo ? (
+            <Image
+              source={fragrance.photo}
+              resizeMode="contain"
+              resizeMethod="resize"
+              style={styles.productImage}
+            />
+          ) : (
+            <Bottle fragrance={fragrance} size={bottleSize} />
+          )}
+        </View>
+        <View style={styles.cardTitle}>
+          <Text numberOfLines={1} style={styles.brandName}>
+            {fragrance.brand}
+          </Text>
+          <Text numberOfLines={1} style={styles.name}>
+            {fragrance.name}
+          </Text>
+        </View>
+      </Pressable>
+      <DesignAction
+        name={saved ? 'bookmarkFill' : 'bookmark'}
+        label={'Toggle saved perfume ' + fragrance.name}
+        style={styles.bookmark}
+        onPress={() => onToggle(fragrance.id)}
+      />
+    </View>
+  );
+});
 
 export function SearchScreen() {
   const nav = useAppNavigation();
@@ -102,171 +148,159 @@ export function SearchScreen() {
     setCategory(value);
     nav.setParams({ category: value });
   };
+  const openFragrance = useCallback(
+    id => nav.navigate('Fragrance', { id }),
+    [nav],
+  );
+  const toggleFavorite = useCallback(
+    fragranceId => dispatch({ type: 'favorite', fragranceId }),
+    [dispatch],
+  );
   const paged = useIncrementalList(perfumes, {
     resetKey: [query, accord, alphabetical].join('|'),
   });
+  const rows =
+    category === 'perfumes'
+      ? paged.visible
+          .filter((_, index) => index % 2 === 0)
+          .map((item, index) => ({
+            id: item.id,
+            perfumes: paged.visible.slice(index * 2, index * 2 + 2),
+          }))
+      : items;
+  const renderResult = ({ item }) => {
+    if (category === 'perfumes') {
+      return (
+        <View style={styles.grid}>
+          {item.perfumes.map(fragrance => (
+            <SearchPerfumeCard
+              key={fragrance.id}
+              fragrance={fragrance}
+              bottleSize={illustratedBottleSize}
+              saved={state.favorites.includes(fragrance.id)}
+              onOpen={openFragrance}
+              onToggle={toggleFavorite}
+            />
+          ))}
+        </View>
+      );
+    }
+    if (category === 'lists') {
+      const author = accounts.find(account => account.id === item.authorId);
+      const count = item.items.length;
+      return (
+        <View style={styles.result}>
+          <CollectionRow
+            list={item}
+            subtitle={[
+              count + (count === 1 ? ' perfume' : ' perfumes'),
+              author?.name,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            onPress={() => nav.navigate('List', { id: item.id })}
+          />
+        </View>
+      );
+    }
+    return (
+      <Pressable
+        accessibilityRole="button"
+        style={[s.row, styles.result]}
+        onPress={() =>
+          item.id === state.profile.id
+            ? nav.navigate('Home', { screen: 'Profile' })
+            : nav.navigate('OtherProfile', { id: item.id })
+        }
+      >
+        <Avatar photoUri={item.photoUri} other={item.id !== state.profile.id} />
+        <Text style={designStyles.strong}>{item.name}</Text>
+      </Pressable>
+    );
+  };
 
   return (
     <DesignScreen
       header={<BrandBar navigation={nav} />}
       contentStyle={styles.content}
-      onScroll={category === 'perfumes' ? paged.onScroll : undefined}
-    >
-      <SearchField
-        value={query}
-        onChangeText={setQuery}
-        placeholder="Perfume, MyShelf, Account, Brand"
-      />
-      <Segmented
-        options={categories}
-        value={category}
-        onChange={changeCategory}
-        style={styles.tabs}
-      />
-      <View style={styles.toolbar}>
-        {category === 'accounts' ? (
-          <Text style={designStyles.caption}>User Accounts</Text>
-        ) : (
-          <ScrollView
-            horizontal
-            style={s.flex}
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.chips}
-          >
-            <Chip
-              pill
-              label="All"
-              selected={!accord}
-              onPress={() => setAccord(null)}
+      list={{
+        data: rows,
+        keyExtractor: item => category + ':' + item.id,
+        renderItem: renderResult,
+        onEndReached:
+          category === 'perfumes' && paged.hasMore ? paged.loadMore : undefined,
+        onEndReachedThreshold: 1,
+        ListFooterComponent:
+          category === 'perfumes' && paged.total > 0 ? (
+            <LoadMoreFooter
+              hasMore={paged.hasMore}
+              total={paged.total}
+              loadMore={paged.loadMore}
+              noun="perfumes"
             />
-            {ACCORDS.map(item => (
+          ) : null,
+        ListEmptyComponent: (
+          <Text style={designStyles.caption}>No results found.</Text>
+        ),
+      }}
+    >
+      <>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Perfume, MyShelf, Account, Brand"
+        />
+        <Segmented
+          options={categories}
+          value={category}
+          onChange={changeCategory}
+          style={styles.tabs}
+        />
+        <View style={styles.toolbar}>
+          {category === 'accounts' ? (
+            <Text style={designStyles.caption}>User Accounts</Text>
+          ) : (
+            <ScrollView
+              horizontal
+              style={s.flex}
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.chips}
+            >
               <Chip
                 pill
-                key={item}
-                label={item[0].toUpperCase() + item.slice(1)}
-                selected={accord === item}
-                onPress={() => setAccord(item)}
+                label="All"
+                selected={!accord}
+                onPress={() => setAccord(null)}
               />
-            ))}
-          </ScrollView>
-        )}
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Filter and sort"
-          style={styles.filter}
-          onPress={() => setSorting(true)}
-        >
-          <Text style={designStyles.caption}>Filter</Text>
-          <DesignIcon name="filter" />
-        </Pressable>
-      </View>
-      {!items.length ? (
-        <Text style={designStyles.caption}>No results found.</Text>
-      ) : null}
-      {category === 'perfumes' ? (
-        <View style={styles.grid}>
-          {paged.visible.map(fragrance => (
-            <View key={fragrance.id} style={styles.card}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={'View ' + fragrance.name}
-                onPress={() => nav.navigate('Fragrance', { id: fragrance.id })}
-                style={styles.cardLink}
-              >
-                <View style={styles.photo}>
-                  {fragrance.photo ? (
-                    <Image
-                      source={fragrance.photo}
-                      resizeMode="contain"
-                      style={styles.productImage}
-                    />
-                  ) : (
-                    <Bottle
-                      fragrance={fragrance}
-                      size={illustratedBottleSize}
-                    />
-                  )}
-                </View>
-                <View style={styles.cardTitle}>
-                  <Text numberOfLines={1} style={styles.brandName}>
-                    {fragrance.brand}
-                  </Text>
-                  <Text numberOfLines={1} style={styles.name}>
-                    {fragrance.name}
-                  </Text>
-                </View>
-              </Pressable>
-              <DesignAction
-                name={
-                  state.favorites.includes(fragrance.id)
-                    ? 'bookmarkFill'
-                    : 'bookmark'
-                }
-                label={'Toggle saved perfume ' + fragrance.name}
-                style={styles.bookmark}
-                onPress={() =>
-                  dispatch({ type: 'favorite', fragranceId: fragrance.id })
-                }
-              />
-            </View>
-          ))}
+              {ACCORDS.map(item => (
+                <Chip
+                  pill
+                  key={item}
+                  label={item[0].toUpperCase() + item.slice(1)}
+                  selected={accord === item}
+                  onPress={() => setAccord(item)}
+                />
+              ))}
+            </ScrollView>
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Filter and sort"
+            style={styles.filter}
+            onPress={() => setSorting(true)}
+          >
+            <Text style={designStyles.caption}>Filter</Text>
+            <DesignIcon name="filter" />
+          </Pressable>
         </View>
-      ) : null}
-      {category === 'perfumes' && paged.total ? (
-        <LoadMoreFooter {...paged} noun="perfumes" />
-      ) : null}
-      {category === 'lists' ? (
-        <View style={styles.results}>
-          {items.map(list => {
-            const author = accounts.find(
-              account => account.id === list.authorId,
-            );
-            const count = list.items.length;
-            return (
-              <CollectionRow
-                key={list.id}
-                list={list}
-                subtitle={[
-                  count + (count === 1 ? ' perfume' : ' perfumes'),
-                  author?.name,
-                ]
-                  .filter(Boolean)
-                  .join(' · ')}
-                onPress={() => nav.navigate('List', { id: list.id })}
-              />
-            );
-          })}
-        </View>
-      ) : null}
-      {category === 'accounts' ? (
-        <View style={styles.results}>
-          {items.map(account => (
-            <Pressable
-              key={account.id}
-              accessibilityRole="button"
-              style={s.row}
-              onPress={() =>
-                account.id === state.profile.id
-                  ? nav.navigate('Home', { screen: 'Profile' })
-                  : nav.navigate('OtherProfile', { id: account.id })
-              }
-            >
-              <Avatar
-                photoUri={account.photoUri}
-                other={account.id !== state.profile.id}
-              />
-              <Text style={designStyles.strong}>{account.name}</Text>
-            </Pressable>
-          ))}
-        </View>
-      ) : null}
-      {sorting ? (
-        <SortSheet
-          alphabetical={alphabetical}
-          onChange={setAlphabetical}
-          onClose={() => setSorting(false)}
-        />
-      ) : null}
+        {sorting ? (
+          <SortSheet
+            alphabetical={alphabetical}
+            onChange={setAlphabetical}
+            onClose={() => setSorting(false)}
+          />
+        ) : null}
+      </>
     </DesignScreen>
   );
 }
@@ -289,7 +323,7 @@ const styles = StyleSheet.create({
     marginLeft: 'auto',
   },
   chips: { alignItems: 'center', gap: 8 },
-  results: { paddingTop: 12, gap: 14 },
+  result: { marginTop: 12 },
   cardLink: { gap: 8 },
   cardTitle: { paddingRight: 28 },
   brandName: { ...designStyles.caption, fontSize: 10 },
@@ -300,15 +334,13 @@ const styles = StyleSheet.create({
     minWidth: 42,
     minHeight: 42,
   },
-  // Show the whole bottle with a small margin instead of cropping it.
   productImage: { width: '88%', height: '88%' },
   grid: {
     flexDirection: 'row',
-    flexWrap: 'wrap',
     justifyContent: 'space-between',
     columnGap: 12,
-    rowGap: 18,
     paddingTop: 4,
+    marginBottom: 14,
     paddingHorizontal: 2,
   },
   card: { width: '44%' },

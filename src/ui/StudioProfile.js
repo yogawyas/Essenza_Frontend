@@ -42,7 +42,8 @@ export function StudioProfile({ prediction }) {
           );
         })}
       <Text style={s.small}>
-        The bars show how strongly each accord comes through in the preview.
+        This simulated preview estimates how each accord comes through. Try the
+        combination on skin to check how it wears.
       </Text>
     </View>
   );

@@ -3,9 +3,10 @@ import React, {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
-import { ActivityIndicator, Alert, Text, View } from 'react-native';
+import { ActivityIndicator, Alert, AppState, Text, View } from 'react-native';
 import { createInitialState } from '../domain/models';
 import { LocalRepository } from './repository';
 const Context = createContext(null);
@@ -17,24 +18,70 @@ export function AppProvider({ children, accountRepository, onSignOut }) {
   const [state, setState] = useState(createInitialState);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState(false);
+  const activeLoad = useRef(null);
   const load = useCallback(() => {
+    activeLoad.current?.abort();
+    const controller = new AbortController();
+    activeLoad.current = controller;
     setError(false);
     repository
-      .load()
+      .load({ signal: controller.signal })
       .then(value => {
-        setState(value);
-        setReady(true);
+        if (!controller.signal.aborted) {
+          setState(value);
+          setReady(true);
+        }
       })
-      .catch(() => setError(true));
+      .catch(() => {
+        if (!controller.signal.aborted) {
+          setError(true);
+        }
+      });
   }, [repository]);
   useEffect(() => {
     load();
+    return () => activeLoad.current?.abort();
   }, [load]);
+  useEffect(() => {
+    if (!ready || !accountRepository?.readSnapshot) {
+      return;
+    }
+    const controller = new AbortController();
+    let previous = AppState.currentState;
+    let lastCheck = Date.now();
+    const listener = AppState.addEventListener('change', next => {
+      const resumed = next === 'active' && previous !== 'active';
+      previous = next;
+      if (resumed && Date.now() - lastCheck >= 30000) {
+        lastCheck = Date.now();
+        accountRepository
+          .revalidate(controller.signal)
+          .then(value => {
+            if (!controller.signal.aborted) {
+              setState(value);
+            }
+          })
+          .catch(() => {});
+      }
+    });
+    return () => {
+      controller.abort();
+      listener.remove();
+    };
+  }, [accountRepository, ready]);
   const dispatch = async action => {
+    const signal = activeLoad.current?.signal;
     try {
-      setState(await repository.dispatch(action));
+      const value = await repository.dispatch(action);
+      if (signal?.aborted) {
+        return false;
+      }
+      setState(value);
       return true;
     } catch (cause) {
+      if (signal?.aborted) {
+        return false;
+      }
       if (accountRepository) {
         setState(repository.state);
       }

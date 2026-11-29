@@ -359,6 +359,25 @@ test('a startup callback is exchanged once when it also arrives as an event', as
   );
 });
 
+test('cloud restore can retry without exchanging a queued Google callback over an existing account', async () => {
+  const restored = { userId: 'saved-account' };
+  const load = jest
+    .fn()
+    .mockRejectedValueOnce(new Error('Temporary offline error'))
+    .mockResolvedValueOnce({ session: restored });
+  const { cloudAuth, listener } = await openCloudApp({ overrides: { load } });
+  const retry = renderer.root.findAll(
+    node => node.props.accessibilityRole === 'button' && node.props.onPress,
+  )[0];
+  expect(retry.findByType(Text).props.children).toBe('Try Again');
+  await act(async () => listener({ url: googleCallback }));
+  expect(cloudAuth.completeGoogleSignIn).not.toHaveBeenCalled();
+  await act(async () => retry.props.onPress());
+  expect(renderer.root.findByType(Text).props.children).toBe(restored.userId);
+  expect(load).toHaveBeenCalledTimes(2);
+  expect(cloudAuth.completeGoogleSignIn).not.toHaveBeenCalled();
+});
+
 test('a declined Google callback reports the error without leaving the login screen', async () => {
   const message = 'Google sign-in was canceled or declined. Try again.';
   const alert = jest.spyOn(Alert, 'alert').mockImplementation(() => {});

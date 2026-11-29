@@ -1,5 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Alert, Pressable, Text, View } from 'react-native';
+import {
+  Alert,
+  FlatList,
+  Platform,
+  Pressable,
+  Text,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { usePreventRemove, useRoute } from '@react-navigation/native';
 import { shelfDestination, useAppNavigation } from '../navigation/types';
 import { useApp } from '../storage/AppProvider';
@@ -28,6 +36,7 @@ import { s } from '../ui/theme';
 const OPTION_PAGE = 30;
 
 export function StudioEditorScreen() {
+  const { height } = useWindowDimensions();
   const { params } = useRoute();
   const nav = useAppNavigation();
   const { state, dispatch } = useApp();
@@ -401,51 +410,65 @@ export function StudioEditorScreen() {
         <Sheet
           title={'Choose perfume ' + (picker === 'fragranceA' ? 'A' : 'B')}
           onClose={() => setPicker(null)}
+          scrollable={false}
         >
-          <Field
-            label="Search Studio Fragrances"
-            value={query}
-            onChangeText={text => {
-              setQuery(text);
-              setOptionLimit(OPTION_PAGE);
-            }}
-            placeholder="Name or brand"
+          <FlatList
+            style={{ height: Math.min(380, height * 0.55) }}
+            contentContainerStyle={{ gap: 12 }}
+            keyboardShouldPersistTaps="handled"
+            data={options.slice(0, optionLimit)}
+            keyExtractor={item => item.id}
+            windowSize={5}
+            maxToRenderPerBatch={10}
+            removeClippedSubviews={Platform.OS === 'android'}
+            ListHeaderComponent={
+              <Field
+                label="Search Studio Fragrances"
+                value={query}
+                onChangeText={text => {
+                  setQuery(text);
+                  setOptionLimit(OPTION_PAGE);
+                }}
+                placeholder="Name or brand"
+              />
+            }
+            ListEmptyComponent={
+              <Text style={s.body}>
+                No results. Try another search and choose two different
+                fragrances.
+              </Text>
+            }
+            ListFooterComponent={
+              options.length > optionLimit ? (
+                <Button
+                  label={`Show more (${options.length - optionLimit} left)`}
+                  variant="ghost"
+                  onPress={() => setOptionLimit(limit => limit + OPTION_PAGE)}
+                />
+              ) : null
+            }
+            renderItem={({ item }) => (
+              <Button
+                label={
+                  item.name +
+                  (state.shelf.some(
+                    entry =>
+                      entry.fragranceId === item.id && entry.status === 'have',
+                  )
+                    ? ' · Punya'
+                    : ' · Catalog')
+                }
+                variant="secondary"
+                onPress={() => {
+                  setDraft({
+                    ...draft,
+                    [picker]: item.id,
+                  });
+                  setPicker(null);
+                }}
+              />
+            )}
           />
-          {options.slice(0, optionLimit).map(item => (
-            <Button
-              key={item.id}
-              label={
-                item.name +
-                (state.shelf.some(
-                  entry =>
-                    entry.fragranceId === item.id && entry.status === 'have',
-                )
-                  ? ' · Punya'
-                  : ' · Catalog')
-              }
-              variant="secondary"
-              onPress={() => {
-                setDraft({
-                  ...draft,
-                  [picker]: item.id,
-                });
-                setPicker(null);
-              }}
-            />
-          ))}
-          {options.length > optionLimit && (
-            <Button
-              label={`Show more (${options.length - optionLimit} left)`}
-              variant="ghost"
-              onPress={() => setOptionLimit(limit => limit + OPTION_PAGE)}
-            />
-          )}
-          {!options.length && (
-            <Text style={s.body}>
-              No results. Try another search and choose two different
-              fragrances.
-            </Text>
-          )}
         </Sheet>
       )}
     </Screen>

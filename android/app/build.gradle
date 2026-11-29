@@ -31,7 +31,7 @@ react {
     // bundleCommand = "ram-bundle"
     //
     //   The path to the CLI configuration file. Default is empty.
-    // bundleConfig = file(../rn-cli.config.js)
+    bundleConfig = file('../../metro.release.config.js')
     //
     //   The name of the generated asset file containing your JS bundle
     // bundleAssetName = "MyApplication.android.bundle"
@@ -41,7 +41,8 @@ react {
     //
     //   A list of extra flags to pass to the 'bundle' commands.
     //   See https://github.com/react-native-community/cli/blob/main/docs/commands.md#bundle
-    // extraPackagerArgs = []
+    // Hermes normally skips Metro minification. The release minifier also obfuscates app code.
+    extraPackagerArgs = ['--minify', 'true']
 
     /* Hermes Commands */
     //   The hermes compiler command to run. By default it is 'hermesc'
@@ -54,10 +55,65 @@ react {
     autolinkLibrariesWithApp()
 }
 
-/**
- * Set this to true to Run Proguard on Release builds to minify the Java bytecode.
- */
-def enableProguardInReleaseBuilds = false
+def trustedReleaseFingerprints = providers.environmentVariable('ESSENZA_ANDROID_TRUSTED_CERT_SHA256')
+        .getOrElse('')
+        .split(',')
+        .collect { it.trim().replace(':', '').toUpperCase(Locale.ROOT) }
+        .findAll { !it.isEmpty() }
+        .unique()
+def validTrustList = !trustedReleaseFingerprints.isEmpty() &&
+        trustedReleaseFingerprints.every { it ==~ /[0-9A-F]{64}/ }
+def allowedFingerprints = validTrustList ? trustedReleaseFingerprints.join(',') : ''
+
+def releaseStorePath = providers.environmentVariable('ESSENZA_ANDROID_KEYSTORE').orNull
+def releaseStorePassword = providers.environmentVariable('ESSENZA_ANDROID_STORE_PASSWORD').orNull
+def releaseKeyAlias = providers.environmentVariable('ESSENZA_ANDROID_KEY_ALIAS').orNull
+def releaseKeyPassword = providers.environmentVariable('ESSENZA_ANDROID_KEY_PASSWORD').orNull
+def releaseSigningValues = [releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
+def hasReleaseSigning = releaseSigningValues.every { it != null && !it.isBlank() }
+def hasSigningValues = releaseSigningValues.any { it != null }
+def releaseStoreFile = hasReleaseSigning ? rootProject.file(releaseStorePath) : null
+def debugStoreFile = file('debug.keystore')
+def hermesForRelease = hermesEnabled.toBoolean()
+
+def verifyEssenzaReleaseInputs = tasks.register('verifyEssenzaReleaseInputs') {
+    doLast {
+        if (!hermesForRelease) {
+            throw new GradleException('Essenza Android release requires Hermes.')
+        }
+        if (!validTrustList) {
+            throw new GradleException('Set ESSENZA_ANDROID_TRUSTED_CERT_SHA256 to the trusted release signing certificate SHA-256 fingerprints, separated by commas.')
+        }
+        if (hasSigningValues && !hasReleaseSigning) {
+            throw new GradleException('Configure all four ESSENZA_ANDROID signing variables, or omit all four for an unsigned release artifact.')
+        }
+
+        def debugKeyStore = java.security.KeyStore.getInstance(debugStoreFile, 'android'.toCharArray())
+        def debugCertificate = debugKeyStore.getCertificate('androiddebugkey')
+        def digest = java.security.MessageDigest.getInstance('SHA-256')
+        def debugFingerprint = digest.digest(debugCertificate.encoded).encodeHex().toString().toUpperCase(Locale.ROOT)
+        if (trustedReleaseFingerprints.contains(debugFingerprint)) {
+            throw new GradleException('The checked-in debug certificate cannot be trusted in a release.')
+        }
+        if (hasReleaseSigning) {
+            if (!releaseStoreFile.isFile()) {
+                throw new GradleException('ESSENZA_ANDROID_KEYSTORE does not point to a keystore file.')
+            }
+            def releaseKeyStore = java.security.KeyStore.getInstance(releaseStoreFile, releaseStorePassword.toCharArray())
+            def releaseCertificate = releaseKeyStore.getCertificate(releaseKeyAlias)
+            if (releaseCertificate == null || !releaseKeyStore.isKeyEntry(releaseKeyAlias)) {
+                throw new GradleException('ESSENZA_ANDROID_KEY_ALIAS does not identify a signing key in the release keystore.')
+            }
+            if (java.util.Arrays.equals(releaseCertificate.encoded, debugCertificate.encoded)) {
+                throw new GradleException('The checked-in debug key cannot sign a release.')
+            }
+        }
+    }
+}
+
+tasks.matching { it.name in ['preReleaseBuild', 'createBundleReleaseJsAndAssets'] }.configureEach {
+    dependsOn(verifyEssenzaReleaseInputs)
+}
 
 /**
  * The preferred build flavor of JavaScriptCore (JSC)
@@ -92,17 +148,32 @@ android {
             keyAlias 'androiddebugkey'
             keyPassword 'android'
         }
+        if (hasReleaseSigning) {
+            essenzaRelease {
+                storeFile releaseStoreFile
+                storePassword releaseStorePassword
+                keyAlias releaseKeyAlias
+                keyPassword releaseKeyPassword
+            }
+        }
+    }
+    buildFeatures {
+        buildConfig = true
     }
     buildTypes {
         debug {
             signingConfig signingConfigs.debug
+            buildConfigField 'String', 'ESSENZA_RELEASE_CERT_SHA256', '""'
         }
         release {
-            // Caution! In production, you need to generate your own keystore file.
-            // see https://reactnative.dev/docs/signed-apk-android.
-            signingConfig signingConfigs.debug
-            minifyEnabled enableProguardInReleaseBuilds
-            proguardFiles getDefaultProguardFile("proguard-android.txt"), "proguard-rules.pro"
+            debuggable false
+            if (hasReleaseSigning) {
+                signingConfig signingConfigs.essenzaRelease
+            }
+            buildConfigField 'String', 'ESSENZA_RELEASE_CERT_SHA256', '"' + allowedFingerprints + '"'
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 }

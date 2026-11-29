@@ -3,6 +3,7 @@ import { TextEncoder as NodeTextEncoder } from 'node:util';
 import { Linking } from 'react-native';
 import { createClient } from '@supabase/supabase-js';
 import { SupabaseAuthRepository } from '../backend/client/auth';
+import { createSessionStorage } from '../backend/client/authStorage';
 import { GOOGLE_REDIRECT_URL } from '../backend/client/googleOAuth';
 import { ensurePkceCrypto } from '../backend/client/pkceCrypto';
 
@@ -60,6 +61,7 @@ beforeEach(() => {
   delete global.btoa;
   global.fetch = jest.fn(async () => ({
     ok: true,
+    status: 200,
     json: async () => ({ external: { google: true } }),
   }));
   openUrl = jest.spyOn(Linking, 'openURL').mockResolvedValue();
@@ -97,20 +99,34 @@ afterEach(() => {
   jest.restoreAllMocks();
 });
 
-test('creates a real Supabase S256 challenge with a persisted verifier', async () => {
+test('uses a real S256 verifier across restart and persists only the exchanged refresh token', async () => {
   delete global.TextEncoder;
-  const sdk = createClient(config.url, config.publishableKey, {
-    auth: {
-      storage,
-      storageKey: 'test-auth',
-      flowType: 'pkce',
-      autoRefreshToken: false,
-      detectSessionInUrl: false,
-    },
-    realtime: { transport: jest.fn() },
-  });
-  const sdkRepository = new SupabaseAuthRepository(sdk, storage, config);
-  await sdkRepository.startGoogleSignIn();
+  const storageKey = 'test-auth';
+  const exchange = jest.fn(async () => ({
+    ok: true,
+    status: 200,
+    json: async () => ({
+      ...session,
+      refresh_token: 'google-refresh-fixture',
+      expires_in: 3600,
+    }),
+  }));
+  const startApp = () => {
+    const adapter = createSessionStorage(storageKey, storage);
+    const sdk = createClient(config.url, config.publishableKey, {
+      auth: {
+        storage: adapter.storage,
+        storageKey,
+        flowType: 'pkce',
+        autoRefreshToken: false,
+        detectSessionInUrl: false,
+      },
+      global: { fetch: exchange },
+      realtime: { transport: jest.fn() },
+    });
+    return new SupabaseAuthRepository(sdk, storage, config, adapter);
+  };
+  await startApp().startGoogleSignIn();
   const redirect = new URL(openUrl.mock.calls[0][0]);
   expect(redirect.searchParams.get('redirect_to')).toBe(GOOGLE_REDIRECT_URL);
   expect(redirect.searchParams.get('code_challenge_method')).toBe('s256');
@@ -124,6 +140,20 @@ test('creates a real Supabase S256 challenge with a persisted verifier', async (
     createHash('sha256').update(verifier).digest('base64url'),
   );
   expect(entropy).toHaveBeenCalled();
+
+  const restarted = startApp();
+  await expect(restarted.load()).resolves.toEqual({ session: null });
+  await expect(restarted.completeGoogleSignIn(callback)).resolves.toEqual(
+    account,
+  );
+  expect(exchange).toHaveBeenCalledTimes(1);
+  expect(JSON.parse(exchange.mock.calls[0][1].body)).toMatchObject({
+    auth_code: authCode,
+    code_verifier: verifier,
+  });
+  expect(JSON.parse(records.get(storageKey + '.refresh-token-v1'))).toEqual({
+    refresh_token: 'google-refresh-fixture',
+  });
 });
 
 test('rejects missing secure entropy rather than taking the SDK fallback', () => {
@@ -134,6 +164,7 @@ test('rejects missing secure entropy rather than taking the SDK fallback', () =>
 test('does not launch when Google provider is disabled or challenge is plain', async () => {
   global.fetch.mockResolvedValueOnce({
     ok: true,
+    status: 200,
     json: async () => ({ external: { google: false } }),
   });
   await expect(repository.startGoogleSignIn()).rejects.toThrow('not enabled');

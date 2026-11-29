@@ -1,0 +1,30 @@
+appId: com.essenza.app
+name: Create a scentlist and recover it after restart
+tags: [local-demo]
+---
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/open-login.yaml
+- runFlow:
+    file: ../subflows/submit-demo-login.yaml
+    env:
+      DEMO_PASSWORD: '12345678'
+- extendedWaitUntil:
+    visible: 'Recently Worn'
+    timeout: 15000
+- tapOn: 'MyShelf'
+- tapOn: 'Add Scentlist'
+- assertVisible: 'New Scentlist'
+- scrollUntilVisible:
+    element:
+      text: 'Save Scentlist'
+- tapOn: 'Save Scentlist'
+- assertVisible: 'Scentlist #1'
+- launchApp
+- extendedWaitUntil:
+    visible: 'Recently Worn'
+    timeout: 15000
+- tapOn: 'MyShelf'
+- assertVisible: 'Scentlist #1'
+- tapOn: 'Scentlist #1'
+- assertVisible: 'Scentlist #1'

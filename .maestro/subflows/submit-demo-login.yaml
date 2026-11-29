@@ -1,0 +1,11 @@
+appId: com.essenza.app
+---
+- tapOn: 'Email'
+- inputText: 'essenza@test.com'
+- tapOn: 'Password'
+- inputText: ${DEMO_PASSWORD}
+- hideKeyboard
+- scrollUntilVisible:
+    element:
+      text: 'Sign In'
+- tapOn: 'Sign In'

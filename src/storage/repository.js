@@ -1,11 +1,11 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createInitialState } from '../domain/models';
 import { parseState, reduceState } from '../domain/state';
+import { demoStorage } from './demoStorage';
 const KEY = '@essenza/b2c-v1';
 export class LocalRepository {
   state = createInitialState();
   queue = Promise.resolve();
-  constructor(storage = AsyncStorage) {
+  constructor(storage = demoStorage) {
     this.storage = storage;
   }
   async load() {

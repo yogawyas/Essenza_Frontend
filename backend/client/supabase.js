@@ -1,35 +1,21 @@
+import { createSessionStorage } from './authStorage';
+import { createHttpFetch, createSessionRecovery } from './http';
 import publicConfig from './publicConfig';
+import { createSnapshotReader } from './snapshot';
 
-export function createAuthStorage() {
-  const keychain = require('react-native-keychain');
-  const options = key => ({
-    service: 'com.essenza.app.' + key,
-    accessible: keychain.ACCESSIBLE.WHEN_UNLOCKED_THIS_DEVICE_ONLY,
-  });
-  return {
-    async getItem(key) {
-      const credentials = await keychain.getGenericPassword(options(key));
-      return credentials ? credentials.password : null;
-    },
-    async setItem(key, value) {
-      const saved = await keychain.setGenericPassword(
-        'supabase-session',
-        value,
-        options(key),
-      );
-      if (!saved) {
-        throw new Error('Could not save the session securely on this device.');
-      }
-    },
-    async removeItem(key) {
-      if (!(await keychain.resetGenericPassword(options(key)))) {
-        throw new Error('Could not clear the saved session.');
-      }
-    },
-  };
-}
+export { createAuthStorage } from './authStorage';
 
 let client;
+let sessionStorage;
+let snapshotReader;
+
+export function getSupabaseSessionStorage(supabase) {
+  return supabase === client ? sessionStorage : undefined;
+}
+
+export function getAccountSnapshotReader(supabase) {
+  return supabase === client ? snapshotReader : undefined;
+}
 
 export function getSupabase() {
   if (publicConfig.error) {
@@ -53,15 +39,26 @@ export function getSupabase() {
 
   require('react-native-url-polyfill/auto');
   const { createClient } = require('@supabase/supabase-js');
+  const storageKey = 'supabase.' + publicConfig.url;
+  sessionStorage = createSessionStorage(storageKey);
+  const request = createHttpFetch({
+    baseUrl: publicConfig.url,
+    recoverUnauthorized: createSessionRecovery(() => client.auth),
+  });
   client = createClient(publicConfig.url, publicConfig.publishableKey, {
+    db: { retry: false },
+    global: { fetch: request, headers: { 'cache-control': 'no-store' } },
     auth: {
-      storage: createAuthStorage(),
-      storageKey: 'supabase.' + publicConfig.url,
+      storage: sessionStorage.storage,
+      storageKey,
       flowType: 'pkce',
       persistSession: true,
       autoRefreshToken: false,
       detectSessionInUrl: false,
     },
   });
+  if (publicConfig.snapshotHttp) {
+    snapshotReader = createSnapshotReader(client, publicConfig, request);
+  }
   return client;
 }

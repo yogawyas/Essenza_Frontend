@@ -29,6 +29,13 @@ const shelfLabels = {
   unfiled: 'Other perfumes',
 };
 
+function wearLogRows(groups) {
+  return groups.flatMap(({ title, items }) => [
+    { id: 'heading:' + title, title },
+    ...items.map(log => ({ id: 'wear:' + log.id, log })),
+  ]);
+}
+
 function Tools({ query, setQuery, placeholder, onSort }) {
   return (
     <View style={styles.tools}>
@@ -224,9 +231,45 @@ export function JournalDetailScreen() {
           ),
       },
     ]);
+  const entries = fragrance && {
+    data: wearLogRows(groups),
+    keyExtractor: item => item.id,
+    renderItem: ({ item }) =>
+      item.log ? (
+        <View style={[styles.entry, styles.entrySpacing]}>
+          <View style={s.between}>
+            <Text style={styles.entryTitle}>
+              {new Date(item.log.wornAt).toLocaleDateString('en-GB')} ·{' '}
+              {OCCASION_LABELS[item.log.occasion]}
+            </Text>
+            <DesignAction
+              name="menu"
+              label="Journal entry options"
+              onPress={() => logOptions(item.log)}
+            />
+          </View>
+          {item.log.note ? (
+            <Text style={styles.note}>{item.log.note}</Text>
+          ) : null}
+        </View>
+      ) : (
+        <Text style={designStyles.caption}>{item.title}</Text>
+      ),
+    ListEmptyComponent: (
+      <Empty
+        title="No entries found"
+        body={
+          query
+            ? 'Try another search.'
+            : 'Your notes for this fragrance will appear here.'
+        }
+      />
+    ),
+  };
   return (
     <DesignScreen
       paper
+      list={entries}
       header={
         <PageHeader title="Journal" onBack={nav.goBack}>
           {fragrance ? (
@@ -264,39 +307,6 @@ export function JournalDetailScreen() {
               )
             }
           />
-          {groups.map(group => (
-            <View key={group.title} style={designStyles.stack}>
-              <Text style={designStyles.caption}>{group.title}</Text>
-              {group.items.map(log => (
-                <View key={log.id} style={styles.entry}>
-                  <View style={s.between}>
-                    <Text style={styles.entryTitle}>
-                      {new Date(log.wornAt).toLocaleDateString('en-GB')} ·{' '}
-                      {OCCASION_LABELS[log.occasion]}
-                    </Text>
-                    <DesignAction
-                      name="menu"
-                      label="Journal entry options"
-                      onPress={() => logOptions(log)}
-                    />
-                  </View>
-                  {log.note ? (
-                    <Text style={styles.note}>{log.note}</Text>
-                  ) : null}
-                </View>
-              ))}
-            </View>
-          ))}
-          {!groups.length ? (
-            <Empty
-              title="No entries found"
-              body={
-                query
-                  ? 'Try another search.'
-                  : 'Your notes for this fragrance will appear here.'
-              }
-            />
-          ) : null}
           {editingStatus ? (
             <ShelfEditor
               fragrance={fragrance}
@@ -331,11 +341,40 @@ export function HistoryScreen() {
     now,
     ascending,
   );
+  const renderHistory = ({ item }) => {
+    if (!item.log) {
+      return <Text style={s.h2}>{item.title}</Text>;
+    }
+    const fragrance = fragranceById(item.log.fragranceId);
+    return fragrance ? (
+      <RecordRow
+        fragrance={fragrance}
+        subtitle={new Date(item.log.wornAt).toLocaleString('en-GB')}
+        onPress={() =>
+          nav.navigate('Wear', {
+            fragranceId: item.log.fragranceId,
+            logId: item.log.id,
+          })
+        }
+      />
+    ) : null;
+  };
   return (
     <DesignScreen
       paper
       header={<PageHeader title="History" onBack={nav.goBack} />}
       contentStyle={styles.journalContent}
+      list={{
+        data: wearLogRows(groups),
+        keyExtractor: item => item.id,
+        renderItem: renderHistory,
+        ListEmptyComponent: (
+          <Empty
+            title="No wear history"
+            body="Recorded wears will appear here."
+          />
+        ),
+      }}
     >
       <Tools
         query={query}
@@ -350,33 +389,6 @@ export function HistoryScreen() {
           )
         }
       />
-      {groups.map(group => (
-        <View key={group.title}>
-          <Text style={s.h2}>{group.title}</Text>
-          {group.items.map(log => {
-            const fragrance = fragranceById(log.fragranceId);
-            return fragrance ? (
-              <RecordRow
-                key={log.id}
-                fragrance={fragrance}
-                subtitle={new Date(log.wornAt).toLocaleString('en-GB')}
-                onPress={() =>
-                  nav.navigate('Wear', {
-                    fragranceId: log.fragranceId,
-                    logId: log.id,
-                  })
-                }
-              />
-            ) : null;
-          })}
-        </View>
-      ))}
-      {!groups.length ? (
-        <Empty
-          title="No wear history"
-          body="Recorded wears will appear here."
-        />
-      ) : null}
     </DesignScreen>
   );
 }
@@ -450,6 +462,7 @@ export function StatsScreen() {
 }
 
 const styles = StyleSheet.create({
+  entrySpacing: { marginVertical: 4 },
   statsContent: { paddingTop: 12, gap: 12 },
   journalContent: { paddingTop: 12, gap: 8 },
   tools: { flexDirection: 'row', alignItems: 'center', minHeight: 38, gap: 6 },

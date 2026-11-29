@@ -1,6 +1,8 @@
 import React, { useRef } from 'react';
 import {
+  FlatList,
   Image,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -62,8 +64,14 @@ export function DesignScreen({
   style,
   background,
   onScroll,
+  list,
 }) {
   const { bottom } = useSafeAreaInsets();
+  const contentContainerStyle = [
+    styles.content,
+    contentStyle,
+    { paddingBottom: bottom + 16 },
+  ];
   return (
     <SafeAreaView
       style={[styles.screen, paper && styles.paper, style]}
@@ -71,20 +79,31 @@ export function DesignScreen({
     >
       {background}
       {header}
-      <ScrollView
-        ref={scrollRef}
-        onScroll={onScroll}
-        scrollEventThrottle={onScroll ? 100 : undefined}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={[
-          styles.content,
-          contentStyle,
-          { paddingBottom: bottom + 16 },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {children}
-      </ScrollView>
+      {list ? (
+        <FlatList
+          windowSize={5}
+          maxToRenderPerBatch={10}
+          removeClippedSubviews={Platform.OS === 'android'}
+          onScroll={onScroll}
+          scrollEventThrottle={onScroll ? 100 : undefined}
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={contentContainerStyle}
+          ListHeaderComponent={children}
+          {...list}
+        />
+      ) : (
+        <ScrollView
+          ref={scrollRef}
+          onScroll={onScroll}
+          scrollEventThrottle={onScroll ? 100 : undefined}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={contentContainerStyle}
+          showsVerticalScrollIndicator={false}
+        >
+          {children}
+        </ScrollView>
+      )}
     </SafeAreaView>
   );
 }

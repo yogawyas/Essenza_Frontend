@@ -6,6 +6,10 @@ jest.mock('@react-native-async-storage/async-storage', () => ({
     removeItem: jest.fn(async () => undefined),
   },
 }));
+// UI tests use plaintext fixtures; demo-storage.test.js verifies the real adapter.
+jest.mock('../src/storage/demoStorage', () => ({
+  demoStorage: require('@react-native-async-storage/async-storage').default,
+}));
 jest.mock(
   'react-native-safe-area-context',
   () => require('react-native-safe-area-context/jest/mock').default,

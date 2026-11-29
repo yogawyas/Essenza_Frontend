@@ -2,7 +2,7 @@
 
 ## Jalankan setelah fetch
 
-Checkout `Essenza-MCP`, jalankan `npm ci` dengan Node 22.11 atau lebih baru, lalu rebuild Android atau iOS. Debug build langsung memakai project Supabase development bersama. Konfigurasinya berisi Project URL dan **publishable key**, dengan akses data dibatasi oleh RLS. Migrasi `20261124123447` sudah diterapkan di project tersebut.
+Checkout `Essenza-MCP`, jalankan `npm ci` dengan Node 22.13 atau versi yang memenuhi `engines.node` di `package.json`, lalu rebuild Android atau iOS. Debug build langsung memakai project Supabase development bersama. Konfigurasinya berisi Project URL dan **publishable key**, dengan akses data dibatasi oleh RLS. Migrasi `20261124123447` sudah diterapkan di project tersebut.
 
 Setiap anggota tim masuk memakai akun sendiri. Google Provider perlu diaktifkan satu kali oleh pemilik project. Setelah itu, anggota tim dapat login Google tanpa menyalin Client Secret atau mengubah konfigurasi lokal.
 
@@ -11,7 +11,7 @@ File migrasi dan tes database berada di backend/supabase. Saat menjalankan Supab
 ## Pakai project sendiri atau siapkan release
 
 1. Buat project development di organisasi Supabase tim. Gunakan project terpisah dari database produksi.
-2. Terapkan [migrasi akun](../backend/supabase/migrations/20261124123447_essenza_account_state.sql) satu kali melalui Supabase CLI atau SQL Editor. Gunakan file yang sama saat menyiapkan database pengembangan baru.
+2. Terapkan [migrasi akun](../backend/supabase/migrations/20261124123447_essenza_account_state.sql) dan [migrasi profil](../backend/supabase/migrations/20261126000000_essenza_profiles.sql) sesuai urutan melalui Supabase CLI atau SQL Editor. Gunakan file yang sama saat menyiapkan database pengembangan baru.
 3. Pastikan **Data API** mengekspos schema `public`. Untuk Auth, aktifkan **Email** dan pertahankan **Confirm email**. Biarkan anonymous sign-in nonaktif.
 4. Buka **Connect** dan salin **Project URL** serta **Publishable key** (`sb_publishable_...`). Dari root repo, siapkan file konfigurasi lokal.
 
@@ -54,17 +54,44 @@ Di terminal kedua, ulangi tiga baris pengaturan environment lalu jalankan build.
 npm.cmd run android -- --port 8083 --no-packager --active-arch-only
 ```
 
-Untuk mode demo lokal, set `ESSENZA_LOCAL_DEMO=true` di `.env` pada debug build. Kredensial demo ada di [AUTH_DEVELOPMENT.md](AUTH_DEVELOPMENT.md). Release build memerlukan konfigurasi HTTPS eksplisit. Siapkan signing key produksi sendiri sebelum distribusi Android karena konfigurasi Gradle bawaan memakai debug key.
+Untuk mode demo lokal, set `ESSENZA_LOCAL_DEMO=true` di `.env` pada debug build. Kredensial demo ada di [AUTH_DEVELOPMENT.md](AUTH_DEVELOPMENT.md).
+
+## Rilis Android
+
+Isi Project URL HTTPS dan publishable key project rilis. Set `ESSENZA_ANDROID_TRUSTED_CERT_SHA256` di environment build dengan sidik jari SHA-256 sertifikat yang menandatangani APK terpasang. Untuk Play App Signing, pakai sertifikat **app signing** dari Play Console. Pisahkan beberapa sidik jari dengan koma saat rotasi. Upload key dapat berbeda dari sertifikat app signing.
+
+Untuk menandatangani saat build privat, isi `ESSENZA_ANDROID_KEYSTORE`, `ESSENZA_ANDROID_STORE_PASSWORD`, `ESSENZA_ANDROID_KEY_ALIAS`, dan `ESSENZA_ANDROID_KEY_PASSWORD` dari penyimpanan secret tim. Simpan keystore di luar repo. Build tanpa keempat variabel signing menghasilkan artefak unsigned untuk proses penandatanganan eksternal. Sidik jari signer yang valid tetap dibutuhkan.
+
+```powershell
+Set-Location android
+.\gradlew.bat :app:assembleRelease
+```
+
+Rilis memakai Hermes, R8, resource shrinking, dan obfuscation modul aplikasi. Aplikasi memeriksa sertifikat saat startup. Indikasi root menampilkan peringatan. Kontrol akses data tetap dijalankan di Supabase melalui Auth dan RLS.
 
 ## Kontrak API dan penyimpanan
 
 | Kebutuhan | Supabase |
 | --- | --- |
-| Daftar, login, refresh sesi, dan logout | Auth email/password dan Google melalui `@supabase/supabase-js`. Sesi di Android Keystore atau Apple Keychain. |
+| Daftar, login, refresh sesi, dan logout | Auth email/password dan Google melalui `@supabase/supabase-js`. Access token berada di memori. Refresh token dan verifier Google disimpan di Android Keystore atau Apple Keychain. |
 | Baca koleksi akun | `GET /rest/v1/essenza_account_state` memilih `state,revision`. RLS mengizinkan pembacaan baris milik akun login. |
 | Simpan perubahan | `POST /rest/v1/rpc/save_essenza_account_state` menerima `p_state`, `p_expected_revision`, dan `p_expected_user_id`. ID baris selalu diturunkan dari JWT. Parameter ID tambahan memastikan perubahan tertunda dari sesi lama tidak diterapkan ke akun baru. |
 
 Satu snapshot JSONB privat per akun menyimpan profil, preferensi, My Shelf, favorit, journal, scentlists, dan resep Studio. Satu revisi melindungi perubahan snapshot dari penimpaan diam-diam. Jika perangkat lain lebih dulu menyimpan, aplikasi memuat revisi terbaru dan meminta pengguna mengulangi perubahan. Pembacaan awal dan penulisan membutuhkan koneksi.
+
+Klien HTTP terpusat memasang deadline 10 detik. Request baca yang gagal karena jaringan atau server dapat dicoba ulang dengan jeda 1, 2, dan 4 detik selama masih dalam deadline. Data API dapat mengulang satu kali setelah respons `401` jika refresh menghasilkan token untuk akun yang sama. Request penulisan yang mengalami gangguan jaringan meminta pengguna mencoba lagi karena server mungkin sudah menyimpan perubahan. Pemuatan akun dibatalkan saat layar ditutup.
+
+Snapshot demo terenkripsi dengan AES-GCM dan kunci yang disimpan di Keychain/Keystore. App memigrasikan data demo lama saat pertama dibaca.
+
+### Aktifkan pembacaan kondisional snapshot
+
+Deploy [Edge Function `essenza-account`](../backend/supabase/functions/essenza-account/index.ts) ke project target dari root repo menggunakan sesi Supabase CLI milik tim.
+
+```powershell
+supabase functions deploy essenza-account --workdir backend --project-ref PROJECT_REF
+```
+
+Set `ESSENZA_SNAPSHOT_HTTP=true` di environment build atau `.env` setelah fungsi tersedia. Pada akses berikutnya selama sesi aplikasi, klien mengirim `If-None-Match`. Saat revisi sama, fungsi membaca metadata revisi dan mengembalikan `304` tanpa snapshot. Fungsi memverifikasi pengguna, memakai token pengguna untuk query RLS, dan memakai gzip untuk JSON dengan ukuran mulai 512 karakter ketika klien menerima gzip. Cache snapshot hanya hidup di memori dan dibatasi oleh sesi akun. Perubahan snapshot tetap disimpan melalui RPC dengan pemeriksaan revisi.
 
 Katalog dan inferensi Studio tetap lokal. Scentlist cloud bersifat privat dan memakai cover warna. Interaksi dengan kurator demo tetap simulasi, dan data demo perangkat lama tetap terpisah dari akun cloud. Alur reset kata sandi belum terhubung.
 
