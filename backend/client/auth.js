@@ -1,8 +1,9 @@
 import { AppState } from 'react-native';
+import { createAuthStorage } from './authStorage';
 import { GoogleOAuth } from './googleOAuth';
 import { ensurePkceCrypto } from './pkceCrypto';
 import publicConfig from './publicConfig';
-import { createAuthStorage } from './supabase';
+import { getSupabaseSessionStorage } from './supabase';
 
 function accountSession(session) {
   const user = session?.user;
@@ -55,10 +56,17 @@ async function request(operation, message) {
 }
 
 export class SupabaseAuthRepository {
-  constructor(client, storage = createAuthStorage(), config = publicConfig) {
+  constructor(
+    client,
+    storage = createAuthStorage(),
+    config = publicConfig,
+    sessionStorage = getSupabaseSessionStorage(client),
+  ) {
     this.auth = client.auth;
     this.googleOAuth = new GoogleOAuth(this.auth, storage, config);
+    this.sessionStorage = sessionStorage;
     this.authOperation = Promise.resolve();
+    this.restoring = false;
   }
 
   enqueueAuth(operation) {
@@ -67,12 +75,23 @@ export class SupabaseAuthRepository {
     return next;
   }
 
-  async load() {
-    const { session } = await request(
-      () => this.auth.getSession(),
-      'Could not restore your session. Check your connection and try again.',
-    );
-    return { session: accountSession(session) };
+  load() {
+    return this.enqueueAuth(async () => {
+      this.restoring = true;
+      try {
+        const { session } = await request(async () => {
+          const result = await this.auth.getSession();
+          if (result.error || result.data?.session || !this.sessionStorage) {
+            return result;
+          }
+          const restored = await this.sessionStorage.restoreSession(this.auth);
+          return { data: { session: restored } };
+        }, 'Could not restore your session. Check your connection and try again.');
+        return { session: accountSession(session) };
+      } finally {
+        this.restoring = false;
+      }
+    });
   }
 
   finishIntro() {}
@@ -129,7 +148,7 @@ export class SupabaseAuthRepository {
     return accountSession(session);
   }
 
-  // Supabase persists the session through its secure storage adapter.
+  // Supabase's storage adapter retains sessions in memory and saves the refresh token.
   saveSession() {}
 
   signOut() {
@@ -168,7 +187,7 @@ export class SupabaseAuthRepository {
     const {
       data: { subscription },
     } = this.auth.onAuthStateChange(event => {
-      if (event === 'SIGNED_OUT') {
+      if (event === 'SIGNED_OUT' && !this.restoring) {
         onSignedOut();
       }
     });

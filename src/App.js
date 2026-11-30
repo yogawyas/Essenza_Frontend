@@ -43,7 +43,10 @@ import { Avatar, DesignIcon } from './ui/design';
 import { colors, sans } from './ui/theme';
 import { EntryFlow } from './navigation/EntryFlow';
 import { LaunchSplashScreen } from './screens/LaunchSplashScreen';
-import { getSupabase } from '../backend/client/supabase';
+import {
+  getAccountSnapshotReader,
+  getSupabase,
+} from '../backend/client/supabase';
 import { SupabaseAuthRepository } from '../backend/client/auth';
 import { AccountRepository } from '../backend/client/AccountRepository';
 const Root = createNativeStackNavigator();
@@ -311,7 +314,10 @@ class ErrorBoundary extends React.Component {
   }
 }
 function AccountNavigation({ client, session, signOut }) {
-  const [repository] = useState(() => new AccountRepository(client, session));
+  const [repository] = useState(
+    () =>
+      new AccountRepository(client, session, getAccountSnapshotReader(client)),
+  );
   return (
     <AppProvider accountRepository={repository} onSignOut={signOut}>
       <Navigation />
@@ -374,7 +380,10 @@ export default function App() {
       <View style={{ flex: 1 }}>
         <StatusBar barStyle="dark-content" />
         <ErrorBoundary onError={finishPreparingEntry}>
-          <PreparedEntry onReady={finishPreparingEntry} onResume={finishLaunch} />
+          <PreparedEntry
+            onReady={finishPreparingEntry}
+            onResume={finishLaunch}
+          />
         </ErrorBoundary>
         {launching && (
           <View style={StyleSheet.absoluteFill}>

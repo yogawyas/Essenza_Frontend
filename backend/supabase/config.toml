@@ -1,0 +1,4 @@
+project_id = "essenza"
+
+[functions.essenza-account]
+verify_jwt = true

@@ -1,0 +1,13 @@
+appId: com.essenza.app
+---
+- extendedWaitUntil:
+    visible:
+      id: intro-swipe
+    timeout: 60000
+- waitForAnimationToEnd:
+    timeout: 5000
+- swipe:
+    start: 50%, 80%
+    end: 50%, 24%
+    duration: 450
+- assertVisible: 'Sign in to your account.'

@@ -12,8 +12,10 @@ import {
   Easing,
   Keyboard,
   Linking,
+  Pressable,
   StatusBar,
   StyleSheet,
+  Text,
   useWindowDimensions,
   View,
 } from 'react-native';
@@ -29,6 +31,7 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
   const { width, height } = useWindowDimensions();
   const [repository] = useState(() => cloudAuth || new AuthRepository());
   const [screen, setScreen] = useState('loading');
+  const [retryingRestore, setRetryingRestore] = useState(false);
   const [transitioning, setTransitioning] = useState(false);
   const [homeReady, setHomeReady] = useState(false);
   const [session, setSession] = useState(null);
@@ -39,6 +42,7 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
   const locked = useRef(false);
   const mounted = useRef(true);
   const readyReported = useRef(false);
+  const retryRestore = useRef(null);
   const lastAuthMode = useRef('login');
   const introProgress = useRef(new Animated.Value(0)).current;
   const pageProgress = useRef(new Animated.Value(0)).current;
@@ -122,6 +126,7 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
   useEffect(() => {
     let active = true;
     let restoring = true;
+    let loading = false;
     let queuedUrl = null;
 
     async function completeGoogle(url) {
@@ -170,26 +175,58 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
       ? Linking.addEventListener('url', handleLink)
       : null;
     async function restore() {
-      const restored = await repository.load().catch(() => null);
-      let nextSession = restored?.session;
-      let startupUrl;
-      if (active && cloudAuth && !nextSession) {
-        const initialUrl = await Linking.getInitialURL().catch(() => null);
-        startupUrl = queuedUrl ?? initialUrl;
-        queuedUrl = null;
-        nextSession = await completeGoogle(startupUrl);
+      if (!active || loading) {
+        return;
       }
-      if (active) {
-        restoring = false;
-        openStartupScreen(nextSession ?? null);
-        if (!nextSession && queuedUrl && queuedUrl !== startupUrl) {
-          handleLink({ url: queuedUrl });
+      loading = true;
+      try {
+        let restored;
+        try {
+          restored = await repository.load();
+        } catch {
+          if (cloudAuth) {
+            if (active) {
+              setScreen('restore-error');
+            }
+            return;
+          }
         }
+        let nextSession = restored?.session;
+        let startupUrl;
+        if (active && cloudAuth && !nextSession) {
+          const initialUrl = await Linking.getInitialURL().catch(() => null);
+          startupUrl = queuedUrl ?? initialUrl;
+          queuedUrl = null;
+          nextSession = await completeGoogle(startupUrl);
+        }
+        if (active) {
+          restoring = false;
+          openStartupScreen(nextSession ?? null);
+          if (!nextSession && queuedUrl && queuedUrl !== startupUrl) {
+            handleLink({ url: queuedUrl });
+          }
+        }
+      } finally {
+        loading = false;
       }
     }
+    retryRestore.current = async () => {
+      if (!active || loading) {
+        return;
+      }
+      setRetryingRestore(true);
+      try {
+        await restore();
+      } finally {
+        if (active) {
+          setRetryingRestore(false);
+        }
+      }
+    };
     restore();
     return () => {
       active = false;
+      retryRestore.current = null;
       linkSubscription?.remove();
     };
   }, [cloudAuth, openStartupScreen, repository]);
@@ -411,6 +448,28 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
   // value. Only moving screens need interpolations, including during Fast Refresh.
   const restingLoginX = restingAuthMode === 'register' ? -width : 0;
   const restingRegisterX = restingAuthMode === 'register' ? 0 : width;
+
+  if (screen === 'restore-error') {
+    return (
+      <View
+        key="restore-error"
+        style={styles.restoreError}
+        onLayout={reportReady}
+      >
+        <Text>Could not restore your session. Check your connection.</Text>
+        <Pressable
+          accessibilityRole="button"
+          disabled={retryingRestore}
+          onPress={() => retryRestore.current?.()}
+          style={styles.retryButton}
+        >
+          <Text style={styles.retryLabel}>
+            {retryingRestore ? 'Reconnecting…' : 'Try Again'}
+          </Text>
+        </Pressable>
+      </View>
+    );
+  }
   return (
     <View style={styles.screen}>
       <StatusBar hidden={screen !== 'home'} barStyle="dark-content" />
@@ -527,6 +586,16 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, overflow: 'hidden', backgroundColor: '#FAF3E0' },
+  restoreError: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: '#FAF3E0',
+    padding: 28,
+    gap: 16,
+  },
+  retryButton: { backgroundColor: '#163B2C', padding: 12, borderRadius: 8 },
+  retryLabel: { color: '#FFFFFF', fontWeight: '600' },
   authPage: {
     position: 'absolute',
     top: 0,

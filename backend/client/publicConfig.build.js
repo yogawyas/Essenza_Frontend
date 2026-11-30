@@ -13,9 +13,16 @@ function readPublicConfig(projectRoot, environment = process.env) {
     }
   }
 
-  if ((environment.ESSENZA_LOCAL_DEMO ?? fileEnv.ESSENZA_LOCAL_DEMO) === 'true') {
+  if (
+    (environment.ESSENZA_LOCAL_DEMO ?? fileEnv.ESSENZA_LOCAL_DEMO) === 'true'
+  ) {
     return {};
   }
+  const snapshotHttp =
+    (environment.ESSENZA_SNAPSHOT_HTTP ?? fileEnv.ESSENZA_SNAPSHOT_HTTP) ===
+    'true'
+      ? { snapshotHttp: true }
+      : {};
   const useEnvironment =
     environment.ESSENZA_SUPABASE_URL !== undefined ||
     environment.ESSENZA_SUPABASE_PUBLISHABLE_KEY !== undefined;
@@ -23,7 +30,12 @@ function readPublicConfig(projectRoot, environment = process.env) {
   const url = (settings.ESSENZA_SUPABASE_URL ?? '').trim();
   const key = (settings.ESSENZA_SUPABASE_PUBLISHABLE_KEY ?? '').trim();
   if (!url && !key) {
-    return { ...developmentConfig, localHttp: false, developmentDefault: true };
+    return {
+      ...developmentConfig,
+      ...snapshotHttp,
+      localHttp: false,
+      developmentDefault: true,
+    };
   }
   if (!/^sb_publishable_[A-Za-z0-9_-]+$/.test(key)) {
     return {
@@ -46,7 +58,12 @@ function readPublicConfig(projectRoot, environment = process.env) {
       !endpoint.search &&
       !endpoint.hash
     ) {
-      return { url: endpoint.origin, publishableKey: key, localHttp };
+      return {
+        url: endpoint.origin,
+        publishableKey: key,
+        localHttp,
+        ...snapshotHttp,
+      };
     }
   } catch {
     // Report invalid configuration without including its contents.

@@ -1,6 +1,4 @@
-// Supabase falls back to plain PKCE when the Hermes runtime lacks Web Crypto.
-// Install only what the SDK needs for S256 and reject insecure debug runtimes.
-export function ensurePkceCrypto() {
+export function ensureSecureRandom() {
   if (typeof global.crypto?.getRandomValues !== 'function') {
     if (
       __DEV__ &&
@@ -15,7 +13,11 @@ export function ensurePkceCrypto() {
   if (typeof global.crypto?.getRandomValues !== 'function') {
     throw new Error('Secure randomness is unavailable in this runtime.');
   }
+}
 
+// Supabase falls back to plain PKCE when the Hermes runtime lacks Web Crypto.
+export function ensurePkceCrypto() {
+  ensureSecureRandom();
   if (typeof global.TextEncoder === 'undefined') {
     require('fast-text-encoding');
   }

@@ -1,4 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { demoStorage } from './demoStorage';
 export const AUTH_SESSION_KEY = '@essenza/auth-session-v1';
 export const INTRO_SEEN_KEY = '@essenza/intro-seen-v1';
 export const DUMMY_ACCOUNT = {
@@ -6,16 +7,19 @@ export const DUMMY_ACCOUNT = {
   password: '12345678',
   name: 'Explorer',
 };
-// Development only. No password, OAuth token, or real account is stored here.
+// Development only. The demo identity never stores a password or OAuth token.
 export class AuthRepository {
-  storage;
-  constructor(storage = AsyncStorage) {
+  constructor(
+    storage = AsyncStorage,
+    privateStorage = storage === AsyncStorage ? demoStorage : storage,
+  ) {
     this.storage = storage;
+    this.privateStorage = privateStorage;
   }
   async load() {
     const [seen, raw] = await Promise.all([
       this.storage.getItem(INTRO_SEEN_KEY),
-      this.storage.getItem(AUTH_SESSION_KEY),
+      this.privateStorage.getItem(AUTH_SESSION_KEY),
     ]);
     let session = null;
     if (raw) {
@@ -74,10 +78,13 @@ export class AuthRepository {
   }
   async saveSession(session) {
     await this.finishIntro();
-    await this.storage.setItem(AUTH_SESSION_KEY, JSON.stringify(session));
+    await this.privateStorage.setItem(
+      AUTH_SESSION_KEY,
+      JSON.stringify(session),
+    );
   }
 
   async signOut() {
-    await this.storage.removeItem(AUTH_SESSION_KEY);
+    await this.privateStorage.removeItem(AUTH_SESSION_KEY);
   }
 }

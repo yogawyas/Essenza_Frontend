@@ -1,3 +1,5 @@
 <resources>
     <string name="app_name">Essenza</string>
+    <string name="device_integrity_warning_title">Device security warning</string>
+    <string name="device_integrity_warning_message">This device may be modified. Use a trusted device to protect your account.</string>
 </resources>

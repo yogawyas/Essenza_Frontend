@@ -4,20 +4,41 @@ import { parseState, reduceState } from '../../src/domain/state';
 export class AccountRepository {
   state = createInitialState();
   revision = 0;
+  etag = null;
   queue = Promise.resolve();
 
-  constructor(client, session) {
+  constructor(client, session, readSnapshot) {
     this.client = client;
     this.userId = session.userId;
     this.name = session.name;
+    this.readSnapshot = readSnapshot;
   }
 
-  async load() {
-    const { data, error } = await this.client
+  async readFromDataApi(signal) {
+    const query = this.client
       .from('essenza_account_state')
       .select('state,revision')
-      .eq('user_id', this.userId)
-      .maybeSingle();
+      .eq('user_id', this.userId);
+    return (signal ? query.abortSignal(signal) : query).maybeSingle();
+  }
+
+  async load({ signal } = {}) {
+    let result;
+    try {
+      result = this.readSnapshot
+        ? await this.readSnapshot({
+            userId: this.userId,
+            etag: this.etag,
+            signal,
+          })
+        : await this.readFromDataApi(signal);
+    } catch {
+      result = { error: true };
+    }
+    if (result.notModified && this.etag) {
+      return this.state;
+    }
+    const { data, error, etag } = result;
     if (error) {
       throw new Error(
         'Could not load account data. Check your connection and try again.',
@@ -34,7 +55,16 @@ export class AccountRepository {
     }
     this.state = state;
     this.revision = data?.revision ?? 0;
+    this.etag = etag ?? null;
     return state;
+  }
+
+  revalidate(signal) {
+    const operation = this.queue
+      .catch(() => undefined)
+      .then(() => (signal.aborted ? this.state : this.load({ signal })));
+    this.queue = operation;
+    return operation;
   }
 
   async dispatch(action) {
@@ -71,6 +101,7 @@ export class AccountRepository {
         }
         this.state = next;
         this.revision = data;
+        this.etag = null;
         return next;
       });
     this.queue = operation;

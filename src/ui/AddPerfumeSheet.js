@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
 import {
   FlatList,
+  Platform,
   StyleSheet,
   Text,
   View,
@@ -60,6 +61,9 @@ export function AddPerfumeSheet({ list, onClose }) {
         />
         <FlatList
           data={available}
+          windowSize={5}
+          maxToRenderPerBatch={10}
+          removeClippedSubviews={Platform.OS === 'android'}
           keyboardShouldPersistTaps="handled"
           keyExtractor={fragrance => fragrance.id}
           ListEmptyComponent={

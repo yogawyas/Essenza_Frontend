@@ -1,0 +1,26 @@
+appId: com.essenza.app
+name: Invalid login, successful login and session restore
+tags: [local-demo]
+---
+- launchApp:
+    clearState: true
+- runFlow: ../subflows/open-login.yaml
+- runFlow:
+    file: ../subflows/submit-demo-login.yaml
+    env:
+      DEMO_PASSWORD: 'wrong-password'
+- assertVisible: 'Incorrect email or password.'
+- launchApp
+- runFlow: ../subflows/open-login.yaml
+- runFlow:
+    file: ../subflows/submit-demo-login.yaml
+    env:
+      DEMO_PASSWORD: '12345678'
+- extendedWaitUntil:
+    visible: 'Recently Worn'
+    timeout: 15000
+- launchApp
+- extendedWaitUntil:
+    visible: 'Recently Worn'
+    timeout: 15000
+- assertNotVisible: 'Sign In'
