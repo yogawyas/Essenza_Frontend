@@ -3,6 +3,7 @@ import credits from './noteImageCredits.json';
 const noteImages = {
   aldehydes: require('../../assets/notes/aldehydes.jpg'),
   almond: require('../../assets/notes/almond.jpg'),
+  ambroxan: require('../../assets/notes/ambroxan-generated.jpg'),
   'almond-milk': require('../../assets/notes/almond-milk.jpg'),
   amber: require('../../assets/notes/amber.jpg'),
   apple: require('../../assets/notes/apple.jpg'),
@@ -44,7 +45,7 @@ const noteImages = {
   mandarin: require('../../assets/notes/mandarin.jpg'),
   mandora: require('../../assets/notes/mandora.jpg'),
   mint: require('../../assets/notes/mint.jpg'),
-  musk: require('../../assets/notes/musk.jpg'),
+  musk: require('../../assets/notes/musk-user.jpg'),
   myrrh: require('../../assets/notes/myrrh.jpg'),
   neroli: require('../../assets/notes/neroli.jpg'),
   nutmeg: require('../../assets/notes/nutmeg.jpg'),
@@ -52,6 +53,7 @@ const noteImages = {
   orange: require('../../assets/notes/orange.jpg'),
   oud: require('../../assets/notes/oud.jpg'),
   papaya: require('../../assets/notes/papaya.jpg'),
+  papyrus: require('../../assets/notes/papyrus-generated.jpg'),
   patchouli: require('../../assets/notes/patchouli.jpg'),
   peach: require('../../assets/notes/peach.jpg'),
   pear: require('../../assets/notes/pear.jpg'),
@@ -83,7 +85,7 @@ const accordImages = {
   floral: require('../../assets/notes/accord-floral.jpg'),
   fresh: require('../../assets/notes/accord-fresh.jpg'),
   green: require('../../assets/notes/accord-green.jpg'),
-  musky: require('../../assets/notes/accord-musky.jpg'),
+  musky: require('../../assets/notes/musk-user.jpg'),
   spicy: require('../../assets/notes/accord-spicy.jpg'),
   sweet: require('../../assets/notes/accord-sweet.jpg'),
   woody: require('../../assets/notes/accord-woody.jpg'),
@@ -96,6 +98,7 @@ const aliases = {
   'amber-accord': 'amber',
   'amber-resin': 'amber',
   'aquatic-notes': 'aquatic',
+  'aquatic-accord': 'aquatic',
   'atlas-cedarwood': 'cedar',
   'australian-sandalwood': 'sandalwood',
   'bergamot-peel': 'bergamot',
@@ -132,6 +135,7 @@ const aliases = {
   'marine-notes': 'aquatic',
   'may-rose': 'rose',
   'musk-accord': 'musk',
+  musky: 'musk',
   musks: 'musk',
   'mysore-sandalwood': 'sandalwood',
   'ocean-air': 'aquatic',
@@ -145,6 +149,7 @@ const aliases = {
   'patchouli-oil': 'patchouli',
   'pink-peppercorn': 'pink-pepper',
   'pink-peppercorns': 'pink-pepper',
+  pepper: 'black-pepper',
   plumeria: 'frangipani',
   'rosa-centifolia': 'rose',
   'rose-de-mai': 'rose',
@@ -163,6 +168,7 @@ const aliases = {
   'vanilla-pod': 'vanilla',
   'vetiver-root': 'vetiver',
   'violet-flower': 'violet',
+  'violet-leaf': 'violet',
   violets: 'violet',
   'virginia-cedar': 'cedar',
   'virginian-cedarwood': 'cedar',
@@ -190,5 +196,5 @@ export function getNoteArtwork(label, accord) {
 
   const id = canonicalNoteId(label);
   if (!Object.hasOwn(noteImages, id)) return {};
-  return { source: noteImages[id], credit: credits[id] };
+  return { source: noteImages[id], credit: id === 'musk' ? undefined : credits[id] };
 }

@@ -56,7 +56,18 @@ npm.cmd run android -- --port 8083 --no-packager --active-arch-only
 
 Untuk mode demo lokal, set `ESSENZA_LOCAL_DEMO=true` di `.env` pada debug build. Kredensial demo ada di [AUTH_DEVELOPMENT.md](AUTH_DEVELOPMENT.md).
 
-## Rilis Android
+## APK Android untuk pengujian pribadi
+
+Jalankan `assembleRelease` dari folder `android` tanpa mengatur variabel `ESSENZA_ANDROID_*` untuk penandatanganan. Gradle memakai keystore debug proyek dan mengisi sidik jari sertifikatnya secara otomatis. APK menyertakan bundel aplikasi dan model ML lokal jika model sudah tersedia di checkout.
+
+```powershell
+Set-Location android
+.\gradlew.bat :app:assembleRelease
+```
+
+Ambil APK dari `android/app/build/outputs/apk/release/app-release.apk`. APK ini ditujukan untuk pengujian pribadi di HP. Untuk menguji login tanpa koneksi backend, set `ESSENZA_LOCAL_DEMO=true` saat build dan gunakan kredensial demo dari [AUTH_DEVELOPMENT.md](AUTH_DEVELOPMENT.md).
+
+## Rilis resmi Android
 
 Isi Project URL HTTPS dan publishable key project rilis. Set `ESSENZA_ANDROID_TRUSTED_CERT_SHA256` di environment build dengan sidik jari SHA-256 sertifikat yang menandatangani APK terpasang. Untuk Play App Signing, pakai sertifikat **app signing** dari Play Console. Pisahkan beberapa sidik jari dengan koma saat rotasi. Upload key dapat berbeda dari sertifikat app signing.
 
@@ -101,3 +112,7 @@ Katalog dan inferensi Studio tetap lokal. Scentlist cloud bersifat privat dan me
 - Jalankan [tes SQL](../backend/supabase/tests/essenza_account_state.sql) pada database development setelah migrasi. Skrip memakai dua akun fixture dalam transaksi yang diakhiri `ROLLBACK`.
 - Di Android, masuk sebagai akun uji A, selesaikan onboarding, tambahkan parfum dan catatan pemakaian, tutup lalu buka aplikasi. Logout dan masuk sebagai akun B. Pastikan daftar awal kosong. Masuk kembali sebagai A dan periksa data awalnya.
 - Untuk menguji konflik, buka akun A di dua perangkat, simpan dari perangkat pertama lalu ubah koleksi dari perangkat kedua. Perangkat kedua perlu memuat ulang data terbaru sebelum perubahan tersebut dicoba lagi.
+
+Untuk pencarian username, terapkan juga [migrasi pencarian pengguna](../backend/supabase/migrations/20261130000000_search_essenza_users.sql). Pengguna yang sudah login dapat memanggil `supabase.rpc('search_essenza_users', { p_query: 'nama' })`; hasilnya berisi `user_id` dan `username`, maksimal 50 akun. Pencarian tidak membedakan huruf besar/kecil, dan nama mengikuti profil terakhir yang disimpan. Jalankan [pengujian SQL](../backend/supabase/tests/search_essenza_users.sql) pada database pengembangan setelah migrasi.
+
+Untuk menampilkan foto profil dalam hasil pencarian, terapkan juga [migrasi foto pencarian](../backend/supabase/migrations/20261130000001_search_user_photos.sql). Fungsi pencarian mengembalikan foto yang dipilih di aplikasi dari snapshot akun, tanpa mengembalikan isi snapshot lainnya. Jika akun belum menyimpan foto, aplikasi menampilkan avatar bawaan.

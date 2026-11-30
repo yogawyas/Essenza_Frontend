@@ -43,7 +43,7 @@ export function EditListScreen() {
   const [initial] = useState(() => ({
     title: original?.title ?? 'Scentlist #' + (state.lists.length + 1),
     description: original?.description ?? '',
-    visibility: isCloud ? 'private' : original?.visibility ?? 'public',
+    visibility: original?.visibility ?? (isCloud ? 'private' : 'public'),
     color: original?.color ?? colors.green,
     cover: original?.cover ?? null,
   }));
@@ -237,18 +237,23 @@ export function EditListScreen() {
               <DesignIcon name="coverLock" />
               <Text style={styles.privateText}>Private</Text>
             </View>
-            {!isCloud && (
-              <Switch
-                accessibilityLabel="Private scentlist"
-                value={privateList}
-                onValueChange={value =>
-                  update('visibility', value ? 'private' : 'public')
-                }
-                trackColor={{ false: '#D8D8D8', true: '#92B4A2' }}
-                thumbColor={privateList ? colors.green : '#595959'}
-              />
-            )}
+            <Switch
+              accessibilityLabel="Private scentlist"
+              value={privateList}
+              onValueChange={value =>
+                update('visibility', value ? 'private' : 'public')
+              }
+              trackColor={{ false: '#D8D8D8', true: '#92B4A2' }}
+              thumbColor={privateList ? colors.green : '#595959'}
+            />
           </View>
+          {isCloud ? (
+            <Text style={styles.caption}>
+              {privateList
+                ? 'Only you can see this scentlist.'
+                : 'Other signed-in users can see this scentlist and its public perfumes.'}
+            </Text>
+          ) : null}
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Save Scentlist"

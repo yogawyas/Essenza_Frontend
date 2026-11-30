@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Image,
@@ -13,6 +13,7 @@ import {
 import { useRoute } from '@react-navigation/native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
+import { getSupabase } from '../../backend/client/supabase';
 import { CURATORS, fragranceById } from '../domain/catalog';
 import { ACCORDS, SCENT_FAMILIES, scentLabel } from '../domain/models';
 import { getNoteArtwork } from '../domain/noteArtwork';
@@ -70,7 +71,65 @@ export function UserProfileScreen() {
 
 export function OtherProfileScreen() {
   const { params } = useRoute();
+  if (params?.searchProfile?.id === params?.id) {
+    return <PublicProfile profile={params.searchProfile} />;
+  }
   return <ProfileView authorId={params?.id} />;
+}
+
+function PublicProfile({ profile }) {
+  const nav = useAppNavigation();
+  const [result, setResult] = useState({ status: 'loading' });
+  useEffect(() => {
+    let active = true;
+    setResult({ status: 'loading' });
+    (async () => {
+      try {
+        const { data, error } = await getSupabase().rpc('get_essenza_public_profile', {
+          p_user_id: profile.id,
+        });
+        if (error || !data) throw error || new Error('Profile unavailable');
+        if (active) setResult({ status: 'ready', data });
+      } catch {
+        if (active) setResult({ status: 'error' });
+      }
+    })();
+    return () => { active = false; };
+  }, [profile.id]);
+  const data = result.data;
+  return (
+    <DesignScreen
+      paper
+      contentStyle={styles.profileContent}
+      header={<PageHeader title="Profile" onBack={nav.goBack} bordered={false} />}
+      background={<LinearGradient pointerEvents="none" colors={['#A6E2EF', colors.white]} locations={[0, 0.52]} start={{ x: 0, y: 0 }} end={{ x: 0.14, y: 1 }} style={styles.profileGradient} />}
+    >
+      <View style={styles.profileHero}>
+        <View style={styles.identity}>
+          <Avatar photoUri={profile.photoUri} other size={84} />
+          <View style={s.flex}>
+            <Text style={styles.profileName}>{data?.name || profile.name}</Text>
+            {data?.bio ? <Text style={designStyles.caption}>{data.bio}</Text> : null}
+            {data && !data.shelfPrivate ? (
+              <Text style={designStyles.caption}>{data.collections.length} Collections</Text>
+            ) : null}
+          </View>
+        </View>
+      </View>
+      <Text style={designStyles.strong}>MyShelf</Text>
+      {result.status === 'loading' ? <Text style={designStyles.caption}>Loading profile…</Text> : null}
+      {result.status === 'error' ? <Empty title="Profile unavailable" body="Could not load this profile. Please try again later." /> : null}
+      {data?.shelfPrivate ? <Empty title="Private" body="This user's shelf is private." /> : null}
+      {data && !data.shelfPrivate && data.collections.length === 0 ? <Empty title="No public collections" body="Public scentlists will appear here." /> : null}
+      {data && !data.shelfPrivate ? data.collections.map(list => (
+        <CollectionRow key={list.id} list={list} onPress={() => nav.navigate('List', {
+          id: list.id,
+          publicCollection: list,
+          publicAuthor: { id: profile.id, name: data.name, photoUri: profile.photoUri },
+        })} />
+      )) : null}
+    </DesignScreen>
+  );
 }
 
 function ProfileView({ authorId }) {
@@ -762,7 +821,7 @@ export function PrivacyScreen() {
     >
       <Text style={s.body}>
         {isCloud
-          ? 'Your profile, collections and wear journal are only accessible through your account.'
+          ? 'Your wear journal and private scentlists are visible only to you. Signed-in users can see your profile and public scentlists.'
           : 'Your wear journal is private. Set your preferences for when your profile is shared.'}
       </Text>
       {!isCloud && [

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   ActivityIndicator,
   Image,
@@ -293,12 +293,14 @@ export function Empty({ title, body, action, onAction }) {
 
 // Original vector illustration; not an official product photograph.
 export function Bottle({ fragrance, size = 130 }) {
-  if (fragrance.photo) {
+  const [failedPhoto, setFailedPhoto] = useState(null);
+  if (fragrance.photo && fragrance.photo !== failedPhoto) {
     return (
       <Image
         accessibilityLabel={fragrance.name}
         source={fragrance.photo}
         resizeMode="contain"
+          onError={() => setFailedPhoto(fragrance.photo)}
         style={[styles.bottlePhoto, { width: size, height: size * 1.28 }]}
       />
     );

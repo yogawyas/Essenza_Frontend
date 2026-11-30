@@ -1,0 +1,20 @@
+// See assets/catalog/OBF_PHOTO_CREDITS.json for photo credits.
+export const freeBottlePhotos = {
+  "sc-issey-miyake-leau-dissey-pour-homme": require('../../assets/catalog/bottle-obf-sc-issey-miyake-leau-dissey-pour-homme.jpg'),
+  "sc-elie-saab-le-parfum": require('../../assets/catalog/bottle-obf-sc-elie-saab-le-parfum.jpg'),
+  "sc-lattafa-fakhar-black": require('../../assets/catalog/bottle-obf-sc-lattafa-fakhar-black.jpg'),
+  "sc-calvin-klein-euphoria": require('../../assets/catalog/bottle-obf-sc-calvin-klein-euphoria.jpg'),
+  "sc-al-haramain-amber-oud-gold-edition": require('../../assets/catalog/bottle-obf-sc-al-haramain-amber-oud-gold-edition.jpg'),
+  "sc-afnan-9-am-dive": require('../../assets/catalog/bottle-obf-sc-afnan-9-am-dive.jpg'),
+  "sc-armaf-odyssey-artisto": require('../../assets/catalog/bottle-obf-sc-armaf-odyssey-artisto.jpg'),
+  "sc-armaf-odyssey-spectra": require('../../assets/catalog/bottle-obf-sc-armaf-odyssey-spectra.jpg'),
+  "sc-armani-armani-code-eau-de-toilette": require('../../assets/catalog/bottle-obf-sc-armani-armani-code-eau-de-toilette.jpg'),
+  "sc-dior-sauvage-eau-de-toilette": require('../../assets/catalog/bottle-obf-sc-dior-sauvage-eau-de-toilette.jpg'),
+  "sc-lacoste-lacoste-essential-toilette": require('../../assets/catalog/bottle-obf-sc-lacoste-lacoste-essential-toilette.jpg'),
+  "sc-rabanne-1-million-toilette": require('../../assets/catalog/bottle-obf-sc-rabanne-1-million-toilette.jpg'),
+  "sc-versace-man-eau-fraiche-toilette": require('../../assets/catalog/bottle-obf-sc-versace-man-eau-fraiche-toilette.jpg'),
+  "scandal": require('../../assets/catalog/bottle-obf-scandal.jpg'),
+  "sc-rabanne-fame": require('../../assets/catalog/bottle-obf-sc-rabanne-fame.jpg'),
+  "sc-rabanne-pure-xs": require('../../assets/catalog/bottle-obf-sc-rabanne-pure-xs.jpg'),
+  "sc-versace-red-jeans": require('../../assets/catalog/bottle-obf-sc-versace-red-jeans.jpg'),
+};

@@ -17,6 +17,7 @@ import { figma } from '../ui/figmaAssets';
 import { Empty, FragranceRow, IconButton } from '../ui/components';
 import { Feedback } from '../ui/Feedback';
 import {
+  Avatar,
   DesignAction,
   DesignIcon,
   DesignScreen,
@@ -24,9 +25,86 @@ import {
   SearchField,
   designStyles,
 } from '../ui/design';
-import { colors, s, sans, sansBold } from '../ui/theme';
+import { colors, s, sans, sansBold, serif } from '../ui/theme';
 
 export function CollectionScreen() {
+  const { params } = useRoute();
+  if (params?.publicCollection) {
+    return <PublicCollection list={params.publicCollection} author={params.publicAuthor} />;
+  }
+  return <LocalCollectionScreen />;
+}
+
+function PublicCollection({ list, author }) {
+  const nav = useAppNavigation();
+  const perfumes = list.items.map(item => ({ item, fragrance: fragranceById(item.fragranceId) }))
+    .filter(entry => entry.fragrance);
+  const hasArtwork = Boolean(list.cover || perfumes.some(({ fragrance }) => fragrance.photo));
+  const openAuthor = () => {
+    if (author?.id) {
+      nav.navigate('OtherProfile', { id: author.id, searchProfile: author });
+    }
+  };
+  return (
+    <DesignScreen
+      paper
+      contentStyle={styles.publicContent}
+      header={<PageHeader title="Collection" onBack={nav.goBack} bordered={false} />}
+    >
+      <LinearGradient colors={['#DDE7DC', '#F8F8F1']} style={styles.publicHero}>
+        {hasArtwork ? (
+          <CollectionArtwork list={list} style={styles.publicCover} />
+        ) : (
+          <View style={[styles.publicCover, styles.publicPlaceholder, { backgroundColor: list.color || colors.green }]}>
+            <View style={styles.coverOutline} />
+            <Text style={styles.coverEyebrow}>ESSENZA</Text>
+            <View style={styles.coverRule} />
+            <Text style={styles.coverTitle} numberOfLines={3}>{list.title}</Text>
+            <Text style={styles.coverFooter}>A PERSONAL SCENTLIST</Text>
+          </View>
+        )}
+      </LinearGradient>
+      <View style={styles.publicDetails}>
+        <Text style={styles.publicEyebrow}>SCENTLIST</Text>
+        <Text style={styles.publicTitle}>{list.title}</Text>
+        {list.description ? <Text style={styles.publicDescription}>{list.description}</Text> : null}
+        {author?.name ? (
+          <Pressable accessibilityRole="button" accessibilityLabel={'View profile: ' + author.name} onPress={openAuthor} style={styles.publicAuthor}>
+            <Avatar photoUri={author.photoUri} other size={34} />
+            <View style={s.flex}>
+              <Text style={styles.authorCaption}>CREATED BY</Text>
+              <Text style={styles.authorName}>{author.name}</Text>
+            </View>
+            <DesignIcon name="chevron" />
+          </Pressable>
+        ) : null}
+      </View>
+      <View style={styles.publicList}>
+        <View style={styles.publicListHeader}>
+          <Text style={styles.publicSectionTitle}>The collection</Text>
+          <Text style={styles.publicCount}>{list.items.length} {list.items.length === 1 ? 'perfume' : 'perfumes'}</Text>
+        </View>
+        {perfumes.map(({ item, fragrance }) => (
+          <View key={item.fragranceId} style={styles.publicPerfume}>
+            <FragranceRow fragrance={fragrance} onPress={() => nav.navigate('Fragrance', { id: fragrance.id })} />
+            {item.note ? <Text style={styles.publicNote}>{item.note}</Text> : null}
+          </View>
+        ))}
+        {!list.items.length ? (
+          <View style={styles.publicEmpty}>
+            <Text style={styles.publicEmptyTitle}>A little room for inspiration.</Text>
+            <Text style={styles.publicEmptyBody}>There are no perfumes in this scentlist yet.</Text>
+          </View>
+        ) : null}
+        {list.items.length > perfumes.length ? (
+          <Text style={styles.publicUnavailable}>Some perfumes are not available in this version of the catalog.</Text>
+        ) : null}
+      </View>
+    </DesignScreen>
+  );
+}
+
+function LocalCollectionScreen() {
   const { params } = useRoute();
   const { state, dispatch } = useApp();
   const nav = useAppNavigation();
@@ -339,6 +417,55 @@ export function CollectionScreen() {
 }
 
 const styles = StyleSheet.create({
+  publicContent: { paddingTop: 0, gap: 0 },
+  publicHero: {
+    marginHorizontal: -16,
+    alignItems: 'center',
+    paddingTop: 28,
+    paddingBottom: 32,
+  },
+  publicCover: {
+    width: '58%',
+    maxWidth: 226,
+    aspectRatio: 1,
+    height: undefined,
+    borderRadius: 8,
+    elevation: 5,
+  },
+  publicPlaceholder: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 18,
+    overflow: 'hidden',
+  },
+  coverOutline: {
+    position: 'absolute',
+    top: 9, bottom: 9, left: 9, right: 9,
+    borderWidth: 1,
+    borderColor: 'rgba(255,255,255,0.32)',
+    borderRadius: 3,
+  },
+  coverEyebrow: { color: '#F7F2E7', fontFamily: sansBold, fontSize: 9, letterSpacing: 3 },
+  coverRule: { width: 28, height: 1, backgroundColor: 'rgba(255,255,255,0.65)', marginVertical: 13 },
+  coverTitle: { color: '#FFF9ED', fontFamily: serif, fontSize: 22, lineHeight: 27, textAlign: 'center' },
+  coverFooter: { position: 'absolute', bottom: 20, color: '#F3EEDF', fontFamily: sans, fontSize: 7, letterSpacing: 1.2 },
+  publicDetails: { gap: 8, paddingTop: 22, paddingBottom: 24 },
+  publicEyebrow: { fontFamily: sansBold, fontSize: 10, letterSpacing: 2, color: colors.muted },
+  publicTitle: { fontFamily: serif, fontSize: 32, lineHeight: 38, color: colors.green },
+  publicDescription: { fontFamily: sans, fontSize: 14, lineHeight: 21, color: colors.muted },
+  publicAuthor: { flexDirection: 'row', alignItems: 'center', gap: 10, marginTop: 12, paddingVertical: 6, alignSelf: 'flex-start', minWidth: 150 },
+  authorCaption: { fontFamily: sansBold, color: colors.muted, fontSize: 9, letterSpacing: 1.1 },
+  authorName: { fontFamily: sansBold, color: colors.green, fontSize: 14, marginTop: 2 },
+  publicList: { borderTopWidth: 1, borderTopColor: colors.line, paddingTop: 22, gap: 12 },
+  publicListHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 8 },
+  publicSectionTitle: { fontFamily: serif, fontSize: 24, lineHeight: 31, color: colors.green, flexShrink: 1 },
+  publicCount: { fontFamily: sans, fontSize: 12, color: colors.muted },
+  publicPerfume: { paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
+  publicNote: { ...s.body, paddingLeft: 58, paddingTop: 5 },
+  publicEmpty: { paddingVertical: 24, paddingHorizontal: 18, borderRadius: 14, backgroundColor: '#F4F7F0', gap: 6 },
+  publicEmptyTitle: { fontFamily: serif, fontSize: 19, color: colors.green },
+  publicEmptyBody: { fontFamily: sans, fontSize: 13, lineHeight: 19, color: colors.muted },
+  publicUnavailable: { ...s.small, paddingVertical: 8 },
   intro: { gap: 6 },
   hero: {
     marginHorizontal: -16,

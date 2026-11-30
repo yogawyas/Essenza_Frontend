@@ -81,3 +81,8 @@ yarn-error.log
 .env.*
 !.env.example
 
+# Validated model artifacts installed locally with prepare-bundle.cjs
+/machinelearning_Huggingface/assets/
+/machinelearning_Huggingface/bundle.local.js
+
+/.essenza-model/

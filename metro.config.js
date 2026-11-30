@@ -9,7 +9,18 @@ const { getDefaultConfig, mergeConfig } = require('@react-native/metro-config');
 const defaults = getDefaultConfig(__dirname);
 const config = {
   resolver: {
-    assetExts: defaults.resolver.assetExts.filter(ext => ext !== 'svg'),
+    // Gradle creates and removes native headers here while Metro is running.
+    // These files are not JavaScript dependencies and must not be watched.
+    blockList: [
+      defaults.resolver.blockList,
+      /[\\/]node_modules[\\/]react-native-fast-tflite[\\/]android[\\/]src[\\/]main[\\/]cpp[\\/]lib(?:[\\/].*)?$/,
+    ].filter(Boolean),
+    assetExts: [
+      ...new Set([
+        ...defaults.resolver.assetExts.filter(ext => ext !== 'svg'),
+        'tflite',
+      ]),
+    ],
     sourceExts: [...defaults.resolver.sourceExts, 'svg'],
   },
   transformer: {

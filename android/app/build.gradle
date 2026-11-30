@@ -2,6 +2,27 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+def trustedReleaseSetting = providers.environmentVariable('ESSENZA_ANDROID_TRUSTED_CERT_SHA256').orNull
+def releaseStorePath = providers.environmentVariable('ESSENZA_ANDROID_KEYSTORE').orNull
+def releaseStorePassword = providers.environmentVariable('ESSENZA_ANDROID_STORE_PASSWORD').orNull
+def releaseKeyAlias = providers.environmentVariable('ESSENZA_ANDROID_KEY_ALIAS').orNull
+def releaseKeyPassword = providers.environmentVariable('ESSENZA_ANDROID_KEY_PASSWORD').orNull
+def releaseSigningValues = [releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
+def hasReleaseSigning = releaseSigningValues.every { it != null && !it.isBlank() }
+def hasSigningValues = releaseSigningValues.any { it != null }
+def personalRelease = trustedReleaseSetting == null && !hasSigningValues
+def releaseStoreFile = hasReleaseSigning ? rootProject.file(releaseStorePath) : null
+def debugStoreFile = file('debug.keystore')
+
+def loadDebugCertificate = {
+    def keyStore = java.security.KeyStore.getInstance(debugStoreFile, 'android'.toCharArray())
+    keyStore.getCertificate('androiddebugkey')
+}
+def fingerprintOf = { certificate ->
+    java.security.MessageDigest.getInstance('SHA-256')
+            .digest(certificate.encoded).encodeHex().toString().toUpperCase(Locale.ROOT)
+}
+
 /**
  * This is the configuration block to customize your React Native Android app.
  * By default you don't need to apply any configuration, just uncomment the lines you need.
@@ -31,7 +52,7 @@ react {
     // bundleCommand = "ram-bundle"
     //
     //   The path to the CLI configuration file. Default is empty.
-    bundleConfig = file('../../metro.release.config.js')
+    bundleConfig = file(personalRelease ? '../../metro.config.js' : '../../metro.release.config.js')
     //
     //   The name of the generated asset file containing your JS bundle
     // bundleAssetName = "MyApplication.android.bundle"
@@ -42,7 +63,9 @@ react {
     //   A list of extra flags to pass to the 'bundle' commands.
     //   See https://github.com/react-native-community/cli/blob/main/docs/commands.md#bundle
     // Hermes normally skips Metro minification. The release minifier also obfuscates app code.
-    extraPackagerArgs = ['--minify', 'true']
+    if (!personalRelease) {
+        extraPackagerArgs = ['--minify', 'true']
+    }
 
     /* Hermes Commands */
     //   The hermes compiler command to run. By default it is 'hermesc'
@@ -55,31 +78,25 @@ react {
     autolinkLibrariesWithApp()
 }
 
-def trustedReleaseFingerprints = providers.environmentVariable('ESSENZA_ANDROID_TRUSTED_CERT_SHA256')
-        .getOrElse('')
+def trustedReleaseFingerprints = (trustedReleaseSetting ?: '')
         .split(',')
         .collect { it.trim().replace(':', '').toUpperCase(Locale.ROOT) }
         .findAll { !it.isEmpty() }
         .unique()
 def validTrustList = !trustedReleaseFingerprints.isEmpty() &&
         trustedReleaseFingerprints.every { it ==~ /[0-9A-F]{64}/ }
-def allowedFingerprints = validTrustList ? trustedReleaseFingerprints.join(',') : ''
-
-def releaseStorePath = providers.environmentVariable('ESSENZA_ANDROID_KEYSTORE').orNull
-def releaseStorePassword = providers.environmentVariable('ESSENZA_ANDROID_STORE_PASSWORD').orNull
-def releaseKeyAlias = providers.environmentVariable('ESSENZA_ANDROID_KEY_ALIAS').orNull
-def releaseKeyPassword = providers.environmentVariable('ESSENZA_ANDROID_KEY_PASSWORD').orNull
-def releaseSigningValues = [releaseStorePath, releaseStorePassword, releaseKeyAlias, releaseKeyPassword]
-def hasReleaseSigning = releaseSigningValues.every { it != null && !it.isBlank() }
-def hasSigningValues = releaseSigningValues.any { it != null }
-def releaseStoreFile = hasReleaseSigning ? rootProject.file(releaseStorePath) : null
-def debugStoreFile = file('debug.keystore')
+def allowedFingerprints = personalRelease
+        ? fingerprintOf(loadDebugCertificate())
+        : (validTrustList ? trustedReleaseFingerprints.join(',') : '')
 def hermesForRelease = hermesEnabled.toBoolean()
 
 def verifyEssenzaReleaseInputs = tasks.register('verifyEssenzaReleaseInputs') {
     doLast {
         if (!hermesForRelease) {
             throw new GradleException('Essenza Android release requires Hermes.')
+        }
+        if (personalRelease) {
+            return
         }
         if (!validTrustList) {
             throw new GradleException('Set ESSENZA_ANDROID_TRUSTED_CERT_SHA256 to the trusted release signing certificate SHA-256 fingerprints, separated by commas.')
@@ -88,10 +105,8 @@ def verifyEssenzaReleaseInputs = tasks.register('verifyEssenzaReleaseInputs') {
             throw new GradleException('Configure all four ESSENZA_ANDROID signing variables, or omit all four for an unsigned release artifact.')
         }
 
-        def debugKeyStore = java.security.KeyStore.getInstance(debugStoreFile, 'android'.toCharArray())
-        def debugCertificate = debugKeyStore.getCertificate('androiddebugkey')
-        def digest = java.security.MessageDigest.getInstance('SHA-256')
-        def debugFingerprint = digest.digest(debugCertificate.encoded).encodeHex().toString().toUpperCase(Locale.ROOT)
+        def debugCertificate = loadDebugCertificate()
+        def debugFingerprint = fingerprintOf(debugCertificate)
         if (trustedReleaseFingerprints.contains(debugFingerprint)) {
             throw new GradleException('The checked-in debug certificate cannot be trusted in a release.')
         }
@@ -167,12 +182,14 @@ android {
         }
         release {
             debuggable false
-            if (hasReleaseSigning) {
+            if (personalRelease) {
+                signingConfig signingConfigs.debug
+            } else if (hasReleaseSigning) {
                 signingConfig signingConfigs.essenzaRelease
             }
             buildConfigField 'String', 'ESSENZA_RELEASE_CERT_SHA256', '"' + allowedFingerprints + '"'
-            minifyEnabled true
-            shrinkResources true
+            minifyEnabled = !personalRelease
+            shrinkResources = !personalRelease
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
