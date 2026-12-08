@@ -104,7 +104,7 @@ supabase functions deploy essenza-account --workdir backend --project-ref PROJEC
 
 Set `ESSENZA_SNAPSHOT_HTTP=true` di environment build atau `.env` setelah fungsi tersedia. Pada akses berikutnya selama sesi aplikasi, klien mengirim `If-None-Match`. Saat revisi sama, fungsi membaca metadata revisi dan mengembalikan `304` tanpa snapshot. Fungsi memverifikasi pengguna, memakai token pengguna untuk query RLS, dan memakai gzip untuk JSON dengan ukuran mulai 512 karakter ketika klien menerima gzip. Cache snapshot hanya hidup di memori dan dibatasi oleh sesi akun. Perubahan snapshot tetap disimpan melalui RPC dengan pemeriksaan revisi.
 
-Katalog dan inferensi Studio tetap lokal. Scentlist cloud bersifat privat dan memakai cover warna. Interaksi dengan kurator demo tetap simulasi, dan data demo perangkat lama tetap terpisah dari akun cloud. Alur reset kata sandi belum terhubung.
+Katalog dan inferensi Studio tetap lokal. Scentlist cloud baru bersifat privat secara default. Pengguna dapat memilih foto cover dari galeri. Cover cloud berukuran maksimal 256 piksel per sisi dan disimpan bersama Scentlist di snapshot akun. Interaksi dengan kurator demo tetap simulasi, dan data demo perangkat lama tetap terpisah dari akun cloud. Alur reset kata sandi belum terhubung.
 
 ## Verifikasi
 
@@ -115,4 +115,12 @@ Katalog dan inferensi Studio tetap lokal. Scentlist cloud bersifat privat dan me
 
 Untuk pencarian username, terapkan juga [migrasi pencarian pengguna](../backend/supabase/migrations/20261130000000_search_essenza_users.sql). Pengguna yang sudah login dapat memanggil `supabase.rpc('search_essenza_users', { p_query: 'nama' })`; hasilnya berisi `user_id` dan `username`, maksimal 50 akun. Pencarian tidak membedakan huruf besar/kecil, dan nama mengikuti profil terakhir yang disimpan. Jalankan [pengujian SQL](../backend/supabase/tests/search_essenza_users.sql) pada database pengembangan setelah migrasi.
 
+Untuk memuat Scentlist publik pengguna lain di Home dan Search, terapkan [migrasi feed Scentlist publik](../backend/supabase/migrations/20261208000001_public_scentlists.sql). Feed memakai snapshot akun yang sudah ada dan hanya dapat dibaca oleh pengguna yang sudah masuk.
+
 Untuk menampilkan foto profil dalam hasil pencarian, terapkan juga [migrasi foto pencarian](../backend/supabase/migrations/20261130000001_search_user_photos.sql). Fungsi pencarian mengembalikan foto yang dipilih di aplikasi dari snapshot akun, tanpa mengembalikan isi snapshot lainnya. Jika akun belum menyimpan foto, aplikasi menampilkan avatar bawaan.
+
+## Follow, Share Profile, dan konfirmasi email
+
+- Terapkan migrasi `20261208000000_profile_connections.sql` ke project Supabase yang dipakai APK agar akun dapat saling follow. Jalankan skrip uji `backend/supabase/tests/profile_connections.sql` di database development yang sudah dimigrasi.
+- Di **Authentication → URL Configuration → Redirect URLs**, tambahkan `com.essenza.app://auth/email-confirmed`. Gunakan `{{ .ConfirmationURL }}` pada template Confirm signup. Kirim ulang konfirmasi untuk menguji perubahan karena email lama tetap menyimpan URL lama.
+- Build ulang APK setelah perubahan manifest. Tes tautan `com.essenza.app://profile/<uuid>` pada perangkat yang sudah memasang APK dengan membuka Essenza dari tautan saat ditutup dan saat terbuka. Aplikasi chat yang tidak mengenali skema khusus mungkin menampilkan tautannya sebagai teks. Tautan HTTPS yang dapat dibuka langsung dari aplikasi chat memerlukan domain serta konfigurasi App Links atau Universal Links.

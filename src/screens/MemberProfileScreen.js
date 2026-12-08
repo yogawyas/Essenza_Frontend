@@ -12,13 +12,14 @@ import {
   FragranceRow,
   Screen,
 } from '../ui/components';
+import { formatCount } from '../ui/formatText';
 import { colors, s } from '../ui/theme';
 import { ListEntry } from '../ui/ListEntry';
 
 export function MemberProfileScreen({ navigation, route }) {
   const nav = useAppNavigation();
   const { state } = useApp();
-  const [tab, setTab] = useState('MyShelf');
+  const [tab, setTab] = useState('My Shelf');
   const saved = [...state.lists, ...EDITORIAL_LISTS].filter(
     list =>
       state.savedListIds.includes(list.id) &&
@@ -28,7 +29,7 @@ export function MemberProfileScreen({ navigation, route }) {
   return (
     <Screen contentStyle={{ gap: 14 }}>
       <Header
-        title="Profil"
+        title="Profile"
         onBack={route.name === 'Profile' ? navigation.goBack : undefined}
       />
       <LinearGradient
@@ -56,18 +57,18 @@ export function MemberProfileScreen({ navigation, route }) {
               <Text style={s.small}>{state.profile.bio}</Text>
             )}
             <Text style={s.small}>
-              {state.lists.length} Koleksi · {state.following.length} Mengikuti
+              {formatCount(state.lists.length, 'collection')} · {state.following.length} following
             </Text>
           </View>
         </View>
         <Button
-          label="Edit Profil"
+          label="Edit Profile"
           variant="secondary"
           onPress={() => nav.navigate('EditProfile')}
         />
       </LinearGradient>
       <View style={[s.between, { paddingHorizontal: 22 }]}>
-        {['MyShelf', 'Saved'].map(label => (
+        {['My Shelf', 'Saved'].map(label => (
           <Chip
             key={label}
             label={label}
@@ -77,11 +78,11 @@ export function MemberProfileScreen({ navigation, route }) {
         ))}
       </View>
       <View style={s.divider} />
-      {(tab === 'MyShelf' ? state.lists : saved).map(list => (
+      {(tab === 'My Shelf' ? state.lists : saved).map(list => (
         <ListEntry key={list.id} list={list} navigation={nav} />
       ))}
-      {tab === 'MyShelf' && !state.lists.length && (
-        <Text style={s.small}>Belum ada koleksi.</Text>
+      {tab === 'My Shelf' && !state.lists.length && (
+        <Text style={s.small}>No collections yet.</Text>
       )}
       {tab === 'Saved' &&
         favorites.map(fragrance => (
@@ -92,12 +93,12 @@ export function MemberProfileScreen({ navigation, route }) {
           />
         ))}
       {tab === 'Saved' && !favorites.length && !saved.length && (
-        <Text style={s.small}>Belum ada parfum atau koleksi tersimpan.</Text>
+        <Text style={s.small}>No saved perfumes or collections yet.</Text>
       )}
       <View style={s.between}>
         <Icon name="shelf" color={colors.muted} />
         <Button
-          label="Setelan"
+          label="Settings"
           variant="secondary"
           onPress={() => nav.navigate('Settings')}
         />

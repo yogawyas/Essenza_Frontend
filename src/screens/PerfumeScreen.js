@@ -62,7 +62,7 @@ export function PerfumeScreen() {
           ) : null}
           <FragranceTags accords={fragrance.accords} />
           <Button
-            label={added ? 'Already Added to MyShelf' : 'Add to MyShelf'}
+            label={added ? 'Already Added to My Shelf' : 'Add to My Shelf'}
             icon={added ? 'check' : 'plus'}
             onPress={() => setAdding(true)}
           />

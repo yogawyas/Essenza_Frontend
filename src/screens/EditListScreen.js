@@ -89,7 +89,7 @@ export function EditListScreen() {
     }
     choosingPhoto.current = true;
     try {
-      const photo = await pickLibraryPhoto();
+      const photo = await pickLibraryPhoto(isCloud ? { size: 256, maxEncodedLength: 48000 } : undefined);
       if (photo) {
         update('cover', photo);
       }
@@ -160,27 +160,25 @@ export function EditListScreen() {
               Create and customize your Scentlist.
             </Text>
           </View>
-          {!isCloud && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Change Cover"
-              onPress={chooseCover}
-              style={styles.changeCover}
-            >
-              <View style={[styles.preview, { backgroundColor: form.color }]}>
-                {form.cover ? (
-                  <CollectionArtwork
-                    list={{ ...form, id, items: [] }}
-                    style={styles.coverImage}
-                  />
-                ) : null}
-                <View style={styles.pencil}>
-                  <DesignIcon name="coverPencil" />
-                </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Change Cover"
+            onPress={chooseCover}
+            style={styles.changeCover}
+          >
+            <View style={[styles.preview, { backgroundColor: form.color }]}>
+              {form.cover ? (
+                <CollectionArtwork
+                  list={{ ...form, id, items: [] }}
+                  style={styles.coverImage}
+                />
+              ) : null}
+              <View style={styles.pencil}>
+                <DesignIcon name="coverPencil" />
               </View>
-              <Text style={styles.action}>Change Cover</Text>
-            </Pressable>
-          )}
+            </View>
+            <Text style={styles.action}>Change Cover</Text>
+          </Pressable>
           <ScentlistField
             label="Scentlist Name"
             limit={20}

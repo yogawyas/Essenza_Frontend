@@ -1,6 +1,6 @@
 import React from 'react';
 import ReactTestRenderer, { act } from 'react-test-renderer';
-import { Text, TextInput } from 'react-native';
+import { Share, Text, TextInput } from 'react-native';
 import { DesignScreen } from '../src/ui/design';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { AppProvider } from '../src/storage/AppProvider';
@@ -8,6 +8,8 @@ import { SessionContext } from '../src/storage/SessionContext';
 import { SearchScreen } from '../src/screens/SearchScreen';
 import { OtherProfileScreen } from '../src/screens/ProfileFlow';
 import { CollectionRow } from '../src/ui/CollectionRow';
+import { profileIdFromUrl, shareProfile } from '../src/navigation/profileLinks';
+import { Button } from '../src/ui/components';
 
 const mockRpc = jest.fn();
 const mockNavigate = jest.fn();
@@ -49,6 +51,78 @@ test('opens another user profile and its public scentlist', async () => {
   }));
   await act(async () => renderer.unmount());
 });
+test('loads and persists a follow change on a real account profile', async () => {
+  mockRouteParams = { id: 'other' };
+  mockRpc.mockImplementation(async (method, params) => {
+    if (method === 'get_essenza_public_profile') {
+      return { data: { name: 'Alice', collections: [] } };
+    }
+    const following = method === 'set_essenza_follow' && params.p_follow;
+    return { data: { followers: following ? 1 : 0, following: 0, isFollowing: following } };
+  });
+  let renderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <SessionContext.Provider value={{ session: { mode: 'supabase', userId: 'self' } }}>
+        <AppProvider><OtherProfileScreen /></AppProvider>
+      </SessionContext.Provider>,
+    );
+  });
+  const button = () => renderer.root.findByType(Button);
+  expect(button().props.label).toBe('Follow');
+  expect(renderer.root.findAllByProps({ accessibilityLabel: '0 Followers' }).length).toBeGreaterThan(0);
+  expect(renderer.root.findAllByProps({ accessibilityLabel: '0 Following' }).length).toBeGreaterThan(0);
+  await act(async () => button().props.onPress());
+  expect(mockRpc).toHaveBeenLastCalledWith('set_essenza_follow', {
+    p_user_id: 'other', p_follow: true,
+  });
+  expect(button().props.label).toBe('Unfollow');
+  await act(async () => button().props.onPress());
+  expect(mockRpc).toHaveBeenLastCalledWith('set_essenza_follow', {
+    p_user_id: 'other', p_follow: false,
+  });
+  expect(button().props.label).toBe('Follow');
+  await act(async () => renderer.unmount());
+});
+
+test('keeps the follower counters visible without inventing zeros if Supabase cannot load them', async () => {
+  mockRouteParams = { id: 'other' };
+  mockRpc.mockImplementation(async method =>
+    method === 'get_essenza_public_profile'
+      ? { data: { name: 'Alice', collections: [] } }
+      : { error: { code: 'PGRST202' } },
+  );
+  let renderer;
+  await act(async () => {
+    renderer = ReactTestRenderer.create(
+      <SessionContext.Provider value={{ session: { mode: 'supabase', userId: 'self' } }}>
+        <AppProvider><OtherProfileScreen /></AppProvider>
+      </SessionContext.Provider>,
+    );
+  });
+  expect(renderer.root.findAllByProps({ accessibilityLabel: 'Followers count unavailable' }).length).toBeGreaterThan(0);
+  expect(renderer.root.findAllByProps({ accessibilityLabel: 'Following count unavailable' }).length).toBeGreaterThan(0);
+  expect(renderer.root.findAllByType(Button)).toHaveLength(0);
+  expect(renderer.root.findAllByType(Text).some(node =>
+    node.props.children === 'Could not load followers. Try again',
+  )).toBe(true);
+  await act(async () => renderer.unmount());
+});
+
+test('shares a link that resolves to the intended account', async () => {
+  const id = '00000000-0000-0000-0000-000000000082';
+  const share = jest.spyOn(Share, 'share').mockResolvedValue({ action: Share.sharedAction });
+  try {
+    await shareProfile('Alice', id);
+    const link = share.mock.calls[0][0].message.split('\n').pop();
+    expect(profileIdFromUrl(link)).toBe(id);
+    expect(profileIdFromUrl(link + '?extra=1')).toBeNull();
+    expect(profileIdFromUrl('com.essenza.app://auth/callback')).toBeNull();
+  } finally {
+    share.mockRestore();
+  }
+});
+
 afterEach(() => jest.useRealTimers());
 
 async function mount() {

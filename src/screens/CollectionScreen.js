@@ -7,6 +7,7 @@ import { makeId } from '../domain/models';
 import { matchesQuery } from '../domain/search';
 import { visibleLists } from '../domain/state';
 import { useAppNavigation } from '../navigation/types';
+import { formatCount } from '../ui/formatText';
 import { useApp } from '../storage/AppProvider';
 import { CollectionArtwork } from '../ui/CollectionRow';
 import { AddToCollection } from '../ui/AddToCollection';
@@ -82,7 +83,7 @@ function PublicCollection({ list, author }) {
       <View style={styles.publicList}>
         <View style={styles.publicListHeader}>
           <Text style={styles.publicSectionTitle}>The collection</Text>
-          <Text style={styles.publicCount}>{list.items.length} {list.items.length === 1 ? 'perfume' : 'perfumes'}</Text>
+          <Text style={styles.publicCount}>{formatCount(list.items.length, 'perfume')}</Text>
         </View>
         {perfumes.map(({ item, fragrance }) => (
           <View key={item.fragranceId} style={styles.publicPerfume}>
@@ -187,7 +188,7 @@ function LocalCollectionScreen() {
               <Text style={styles.title}>{list.title}</Text>
               {own ? (
                 <Text style={designStyles.caption}>
-                  {visibleItems.length} perfumes · 0 likes
+                  {formatCount(visibleItems.length, 'perfume')} · 0 likes
                 </Text>
               ) : (
                 <Pressable

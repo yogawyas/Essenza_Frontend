@@ -10,6 +10,14 @@ import { canonicalNoteId, getNoteArtwork } from '../src/domain/noteArtwork';
 import { parseState, reduceState, visibleLists } from '../src/domain/state';
 import { recommend } from '../src/domain/recommendations';
 import { LocalRepository } from '../src/storage/repository';
+jest.mock('../src/domain/catalog', () => ({
+  ...jest.requireActual('../src/domain/catalog'),
+  CURATORS: [{ id: 'demo-nara', name: 'Nara' }],
+  EDITORIAL_LISTS: [
+    { id: 'editorial-campus', authorId: 'demo-nara', visibility: 'public' },
+  ],
+}));
+
 const list = {
   id: 'mine',
   authorId: LOCAL_USER_ID,

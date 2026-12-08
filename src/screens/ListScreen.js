@@ -25,14 +25,15 @@ export function ListScreen() {
       <Screen>
         <Header title="SCENTLIST" onBack={() => nav.goBack()} />
         <Empty
-          title="Scentlist tidak tersedia"
-          body="Daftar mungkin sudah dihapus atau kuratornya disembunyikan."
+          title="Scentlist unavailable"
+          body="This scentlist may have been removed or hidden."
         />
       </Screen>
     );
   }
   const mine = list.authorId === state.profile.id;
   const curator = CURATORS.find(item => item.id === list.authorId);
+  const follows = state.following.includes(list.authorId);
   return (
     <Screen>
       <Header title="SCENTLIST" onBack={() => nav.goBack()} />
@@ -43,15 +44,15 @@ export function ListScreen() {
         }}
       >
         <Text style={s.label}>
-          {mine ? 'OLEHMU' : `OLEH ${curator?.name.toUpperCase()} · KURATOR`}
+          {mine ? 'BY YOU' : `BY ${curator?.name.toUpperCase()} · CREATOR`}
         </Text>
         <Text style={s.body}>
-          {list.description || 'Sebuah kumpulan aroma, dipilih dengan caramu.'}
+          {list.description || 'A collection of scents chosen for you.'}
         </Text>
         <Text style={s.small}>
           {list.visibility === 'private'
-            ? 'Private · hanya untuk profilmu'
-            : 'Public · tersimpan di perangkat ini'}
+            ? 'Private · Only you can see it'
+            : 'Public · Saved on this device'}
         </Text>
       </View>
       {mine ? (
@@ -67,19 +68,19 @@ export function ListScreen() {
             }
           />
           <Button
-            label="Hapus"
+            label="Delete"
             variant="danger"
             onPress={() =>
               Alert.alert(
-                'Hapus scentlist?',
-                `Hapus “${list.title}”? Parfum di My Shelf tetap ada.`,
+                'Delete scentlist?',
+                `Delete “${list.title}”? Your perfumes will stay in My Shelf.`,
                 [
                   {
-                    text: 'Batal',
+                    text: 'Cancel',
                     style: 'cancel',
                   },
                   {
-                    text: 'Hapus',
+                    text: 'Delete',
                     style: 'destructive',
                     onPress: async () => {
                       if (
@@ -106,8 +107,8 @@ export function ListScreen() {
           <Button
             label={
               state.savedListIds.includes(list.id)
-                ? 'Tersimpan · batalkan simpan'
-                : 'Simpan scentlist'
+                ? 'Unsave Scentlist'
+                : 'Save Scentlist'
             }
             icon="bookmark"
             onPress={() => {
@@ -119,11 +120,9 @@ export function ListScreen() {
           />
           <Button
             label={
-              state.following.includes(list.authorId)
-                ? `Mengikuti ${curator?.name} · unfollow`
-                : `Ikuti ${curator?.name}`
+              follows ? `Unfollow ${curator?.name}` : `Follow ${curator?.name}`
             }
-            variant="secondary"
+            variant={follows ? 'secondary' : 'primary'}
             onPress={() => {
               dispatch({
                 type: 'follow',
@@ -136,7 +135,7 @@ export function ListScreen() {
       <View>
         {!mine && state.savedListIds.includes(list.id) && (
           <Button
-            label="Lihat scentlists di My Shelf"
+            label="View Scentlists in My Shelf"
             icon="shelf"
             variant="secondary"
             onPress={() =>
@@ -178,29 +177,29 @@ export function ListScreen() {
           })
         ) : (
           <Empty
-            title="Halaman pertama masih kosong"
-            body="Tambahkan beberapa parfum untuk mulai bercerita."
+            title="This scentlist is empty"
+            body="Add a perfume to get started."
           />
         )}
       </View>
       {!mine && (
         <View style={s.card}>
           <Text style={s.small}>
-            Laporan tersimpan di perangkat ini dan belum dikirim ke moderator.
+            Reports are saved on this device and are not sent to moderators.
           </Text>
           <Button
-            label="Laporkan scentlist"
+            label="Report Scentlist"
             variant="ghost"
             onPress={() =>
               Alert.alert(
-                'Alasan laporan',
-                'Pilih alasan untuk mencatat laporan lokal.',
+                'Reason for Report',
+                'Choose a reason for your report.',
                 [
                   {
-                    text: 'Batal',
+                    text: 'Cancel',
                     style: 'cancel',
                   },
-                  ...['Spam', 'Konten tidak sesuai'].map(reason => ({
+                  ...['Spam', 'Inappropriate content'].map(reason => ({
                     text: reason,
                     onPress: async () => {
                       if (
@@ -215,8 +214,8 @@ export function ListScreen() {
                         })
                       ) {
                         Alert.alert(
-                          'Laporan dicatat',
-                          'Tersimpan di perangkat ini; belum dikirim ke moderator.',
+                          'Report Saved',
+                          'The report was saved on this device.',
                         );
                       }
                     },
@@ -226,19 +225,19 @@ export function ListScreen() {
             }
           />
           <Button
-            label={`Sembunyikan ${curator?.name}`}
+            label={`Hide ${curator?.name}`}
             variant="danger"
             onPress={() =>
               Alert.alert(
-                'Sembunyikan kurator?',
-                'Daftar kurator ini akan hilang dari Explore, Following, dan Disimpan. Bisa dibatalkan di profil.',
+                'Hide creator?',
+                'This creator’s scentlists will be removed from Explore, Following, and Saved. You can undo this in your profile.',
                 [
                   {
-                    text: 'Batal',
+                    text: 'Cancel',
                     style: 'cancel',
                   },
                   {
-                    text: 'Sembunyikan',
+                    text: 'Hide',
                     onPress: async () => {
                       if (
                         await dispatch({

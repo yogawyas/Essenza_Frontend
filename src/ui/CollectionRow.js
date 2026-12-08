@@ -3,6 +3,7 @@ import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fragranceById } from '../domain/catalog';
 import { DesignIcon, designStyles } from './design';
 import { figma } from './figmaAssets';
+import { formatCount } from './formatText';
 import { s } from './theme';
 
 export const collectionCovers = [
@@ -82,7 +83,7 @@ export function CollectionRow({
               compact && styles.compactCaption,
             ]}
           >
-            {subtitle || list.items.length + ' perfumes · Collection'}
+            {subtitle || formatCount(list.items.length, 'perfume') + ' · Collection'}
           </Text>
         </View>
         {!trailing ? (

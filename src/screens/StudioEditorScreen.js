@@ -187,7 +187,7 @@ export function StudioEditorScreen() {
         <Header title="STUDIO" onBack={() => nav.goBack()} />
         <Empty
           title="Recipe unavailable"
-          body="Back ke My Shelf untuk memilih recipe lain."
+          body="Go back to My Shelf to choose another recipe."
         />
       </Screen>
     );
@@ -198,12 +198,11 @@ export function StudioEditorScreen() {
         <Header title="RECIPE SAVED" onBack={() => nav.goBack()} />
         <Text style={s.h1}>{draft.title}</Text>
         <Text style={s.body} accessibilityLiveRegion="polite">
-          Eksperimenmu tersimpan di My Shelf → Recipe. Belum dibagikan ke
-          internet.
+          Your recipe is saved privately in My Shelf.
         </Text>
         {prediction && <StudioProfile prediction={prediction} />}
         <Button
-          label="View in MyShelf"
+          label="View in My Shelf"
           icon="shelf"
           onPress={() =>
             nav.popTo(

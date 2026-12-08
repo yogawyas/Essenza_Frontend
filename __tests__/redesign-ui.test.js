@@ -17,6 +17,11 @@ import {
 import { Button } from '../src/ui/components';
 import { CollectionRow } from '../src/ui/CollectionRow';
 import { DesignAction, Segmented } from '../src/ui/design';
+jest.mock('../src/domain/catalog', () => ({
+  ...jest.requireActual('../src/domain/catalog'),
+  CURATORS: [{ id: 'demo-nara', name: 'Nara' }],
+}));
+
 const mockNav = {
   navigate: jest.fn(),
   goBack: jest.fn(),
@@ -175,7 +180,7 @@ test('Discover finds a fragrance by note and detail shows its local bottle photo
     .findAllByType(TextInput)
     .find(
       input =>
-        input.props.accessibilityLabel === 'Perfume, MyShelf, Account, Brand',
+        input.props.accessibilityLabel === 'Perfume, My Shelf, Account, Brand',
     );
   await act(async () => search.props.onChangeText('cinnamon'));
   expect(
@@ -214,7 +219,7 @@ test('adds to the selected scentlist and opens the perfume journal', async () =>
   ];
   AsyncStorage.getItem.mockResolvedValue(JSON.stringify(state));
   await mount(<PerfumeScreen />);
-  await press('Add to MyShelf');
+  await press('Add to My Shelf');
   await act(async () =>
     renderer.root
       .findAllByType(DesignAction)
@@ -225,7 +230,7 @@ test('adds to the selected scentlist and opens the perfume journal', async () =>
   expect(JSON.parse(calls[calls.length - 1][1]).lists[0].items).toEqual([
     { fragranceId: 'ck-one', note: '' },
   ]);
-  expect(button('Already Added to MyShelf')).toBeDefined();
+  expect(button('Already Added to My Shelf')).toBeDefined();
   await press('See in Journal');
   expect(mockNav.navigate).toHaveBeenCalledWith('JournalDetail', {
     id: 'ck-one',

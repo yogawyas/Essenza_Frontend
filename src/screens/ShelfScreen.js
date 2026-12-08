@@ -3,6 +3,8 @@ import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRoute } from '@react-navigation/native';
 import { useApp } from '../storage/AppProvider';
 import { useAppNavigation } from '../navigation/types';
+import { OCCASION_LABELS } from '../domain/models';
+import { formatCount } from '../ui/formatText';
 import { fragranceById } from '../domain/catalog';
 import {
   Bottle,
@@ -91,15 +93,16 @@ export function ShelfScreen() {
   return (
     <Screen scrollRef={scroll}>
       <Header
-        title="MY SHELF"
+        title="My Shelf"
         name={state.profile.name}
         onProfile={() => nav.navigate('Home', { screen: 'Profile' })}
       />
       <View>
         <Text style={s.h1}>Your fragrance library</Text>
         <Text style={s.body}>
-          {state.shelf.length} perfumes · {state.lists.length} scentlists ·{' '}
-          {state.recipes.length} recipe
+          {formatCount(state.shelf.length, 'perfume')} ·{' '}
+          {formatCount(state.lists.length, 'scentlist')} ·{' '}
+          {formatCount(state.recipes.length, 'recipe')}
         </Text>
       </View>
       <View style={s.row}>
@@ -333,7 +336,7 @@ export function ShelfScreen() {
               subtitle={
                 new Date(log.wornAt).toLocaleDateString('en-GB') +
                 ' · ' +
-                log.occasion
+                OCCASION_LABELS[log.occasion]
               }
               onPress={() =>
                 nav.navigate('Wear', {

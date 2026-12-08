@@ -4,12 +4,30 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 const LIMIT = 10;
 const emptyHistory = () => ({ accounts: [], perfumes: [] });
 
-function cleanEntries(value) {
+export function historyEntryKey(entry) {
+  return typeof entry === 'string' ? 'query:' + entry.trim().toLocaleLowerCase() : 'profile:' + entry.id;
+}
+
+function profileEntry(value) {
+  if (typeof value?.id !== 'string' || !value.id || value.id.length > 100 ||
+      typeof value.name !== 'string' || !value.name.trim() || value.name.length > 100) return null;
+  const { id, name, photoUri } = value;
+  return {
+    id,
+    name,
+    ...(typeof photoUri === 'string' && photoUri.length <= 100000 ? { photoUri } : {}),
+  };
+}
+
+function cleanEntries(value, allowProfiles = false) {
   if (!Array.isArray(value)) return [];
   const seen = new Set();
-  return value.filter(item => {
-    if (typeof item !== 'string' || !item.trim() || item.length > 100) return false;
-    const key = item.trim().toLocaleLowerCase();
+  return value.map(item => {
+    if (typeof item === 'string') return item.trim().slice(0, 100) || null;
+    return allowProfiles ? profileEntry(item) : null;
+  }).filter(item => {
+    if (!item) return false;
+    const key = historyEntryKey(item);
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
@@ -30,7 +48,7 @@ export function useSearchHistory(session) {
     AsyncStorage.getItem(key).then(raw => {
       let parsed = {};
       try { parsed = raw ? JSON.parse(raw) : {}; } catch { /* Ignore damaged local history. */ }
-      const value = { accounts: cleanEntries(parsed?.accounts), perfumes: cleanEntries(parsed?.perfumes) };
+      const value = { accounts: cleanEntries(parsed?.accounts, true), perfumes: cleanEntries(parsed?.perfumes) };
       if (active) {
         current.current = { key, value };
         setStored({ key, value });
@@ -53,9 +71,17 @@ export function useSearchHistory(session) {
   const add = useCallback((category, query) => {
     const term = query.trim().slice(0, 100);
     if (!term) return;
-    update(category, entries => [term, ...entries.filter(item => item.toLocaleLowerCase() !== term.toLocaleLowerCase())].slice(0, LIMIT));
+    update(category, entries => [term, ...entries.filter(item => historyEntryKey(item) !== historyEntryKey(term))].slice(0, LIMIT));
   }, [update]);
-  const remove = useCallback((category, query) => update(category, entries => entries.filter(item => item !== query)), [update]);
+  const addProfile = useCallback((account, query) => {
+    const profile = profileEntry(account);
+    if (!profile) return;
+    const replaced = new Set([historyEntryKey(profile), historyEntryKey(query), historyEntryKey(profile.name)]);
+    update('accounts', entries => [profile, ...entries.filter(item => !replaced.has(historyEntryKey(item)))].slice(0, LIMIT));
+  }, [update]);
+  const remove = useCallback((category, entry) =>
+    update(category, entries => entries.filter(item => historyEntryKey(item) !== historyEntryKey(entry))),
+  [update]);
   const clear = useCallback(category => update(category, () => []), [update]);
-  return { history: stored.key === key ? stored.value : emptyHistory(), add, remove, clear };
+  return { history: stored.key === key ? stored.value : emptyHistory(), add, addProfile, remove, clear };
 }

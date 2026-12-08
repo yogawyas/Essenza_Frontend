@@ -10,7 +10,7 @@ export const legacyCatalog = [
     color: '#C9B89B',
     ink: '#514533',
     description:
-      'Karakter woody dan musky dengan sentuhan spicy. Jelajahi profil ini sebagai referensi awal.',
+      'Dry woods and soft musk with a warm touch of spice.',
   },
   {
     id: 'light-blue',
@@ -22,7 +22,7 @@ export const legacyCatalog = [
     color: '#B5CFD9',
     ink: '#31566B',
     description:
-      'Arah aroma citrus-fresh dengan nuansa woody. Pilihan untuk mengeksplorasi karakter yang cerah.',
+      'A fresh citrus scent with a light woody finish.',
   },
   {
     id: 'chanel-5',
@@ -34,7 +34,7 @@ export const legacyCatalog = [
     color: '#E4CA9D',
     ink: '#6B5430',
     description:
-      'Profil floral dengan sisi musky. Catat kesanmu sendiri setelah mencobanya.',
+      'A floral fragrance with a soft musky base.',
   },
   {
     id: 'black-orchid',
@@ -46,7 +46,7 @@ export const legacyCatalog = [
     color: '#B5A3B3',
     ink: '#493F50',
     description:
-      'Arah sweet, woody, dan spicy untuk eksplorasi karakter yang lebih hangat.',
+      'A warm, sweet fragrance with woody notes and spice.',
   },
   {
     id: 'flowerbomb',
@@ -58,7 +58,7 @@ export const legacyCatalog = [
     color: '#E3C0C1',
     ink: '#795258',
     description:
-      'Karakter floral-sweet dengan nuansa musky. Jadikan sebagai awal perjalanan aroma floralmu.',
+      'A sweet floral bouquet with a hint of musk.',
   },
   {
     id: 'acqua-di-gio',
@@ -70,7 +70,7 @@ export const legacyCatalog = [
     color: '#C3D3C6',
     ink: '#416454',
     description:
-      'Profil fresh-citrus dengan sentuhan musky. Bandingkan dengan pengalaman pemakaianmu.',
+      'A fresh citrus scent with a soft musky finish.',
   },
   {
     id: 'la-vie',
@@ -82,7 +82,7 @@ export const legacyCatalog = [
     color: '#DEC4D0',
     ink: '#77556D',
     description:
-      'Eksplorasi sweet dan floral dalam satu profil. Preferensi setiap pemakai bisa berbeda.',
+      'A soft floral fragrance with a sweet finish.',
   },
   {
     id: 'oud-wood',
@@ -94,7 +94,7 @@ export const legacyCatalog = [
     color: '#9EAFA8',
     ink: '#344D43',
     description:
-      'Arah woody-spicy dengan nuansa musky. Tambahkan catatan setelah mencoba sampelnya.',
+      'Rich woods and warm spice with soft musk.',
   },
   {
     id: 'ck-one',
@@ -106,7 +106,7 @@ export const legacyCatalog = [
     color: '#CDD4BC',
     ink: '#556145',
     description:
-      'Profil fresh, green, dan citrus. Referensi untuk mengeksplorasi karakter yang ringan.',
+      'A light, fresh scent with green notes and crisp citrus.',
   },
   {
     id: 'gucci-guilty',
@@ -118,7 +118,7 @@ export const legacyCatalog = [
     color: '#D4B98A',
     ink: '#6D542C',
     description:
-      'Pertemuan karakter floral dan spicy. Simpan jika kamu tertarik mencoba arah aroma ini.',
+      'A floral fragrance with a touch of spice.',
   },
   {
     id: 'acqua-di-gio-parfum',
@@ -129,7 +129,9 @@ export const legacyCatalog = [
     occasions: ['Kerja', 'Santai'],
     color: '#CAD6D3',
     ink: '#213630',
-    description: 'Profil aromatik dengan karakter laut dan kayu.',
+    description: 'An aromatic fragrance with marine and woody notes.',
+    // Keep the passage used by the packaged search index.
+    embeddingDescription: 'Profil aromatik dengan karakter laut dan kayu.',
   },
   {
     id: 'dolce-garden',
@@ -140,6 +142,7 @@ export const legacyCatalog = [
     occasions: ['Santai'],
     color: '#F3D3D7',
     ink: '#633944',
-    description: 'Kesan floral, manis dan lembut.',
+    description: 'A soft, sweet floral fragrance.',
+    embeddingDescription: 'Kesan floral, manis dan lembut.',
   },
 ];

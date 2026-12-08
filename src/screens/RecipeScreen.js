@@ -73,7 +73,7 @@ export function RecipeScreen() {
         onPress={() =>
           Alert.alert(
             'Delete recipe?',
-            'Hanya recipe ini yang dihapus. Perfume dan journal tetap tersimpan.',
+            'Your perfumes and journal entries will stay in My Shelf.',
             [
               {
                 text: 'Cancel',

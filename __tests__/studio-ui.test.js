@@ -110,7 +110,7 @@ test('Studio selects distinct perfumes, predicts, saves and links to the recipe 
     }),
   ]);
   expect(persisted().studioDraft).toBeNull();
-  await press('View in MyShelf');
+  await press('View in My Shelf');
   expect(mockNav.popTo).toHaveBeenCalledWith(
     'Home',
     expect.objectContaining({

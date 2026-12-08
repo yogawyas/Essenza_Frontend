@@ -1,53 +1,15 @@
 import { useEffect, useMemo, useState } from 'react';
-import AsyncStorage from '@react-native-async-storage/async-storage';
-import { CATALOG } from '../src/domain/catalog';
+import { getKeywordMatches, rankFragrances } from './catalogSearch';
+import { scoreCatalog } from './embeddingIndex';
 import {
-  buildSearchCatalog,
-  getKeywordMatches,
-  rankFragrances,
-} from './catalogSearch';
-import { createEncoder } from './encoder';
-import { prepareIndex, scoreCatalog } from './embeddingIndex';
-import modelBundle from './modelBundle';
+  getSearchCatalog,
+  hasSemanticModel,
+  logSemanticFailure,
+  prepareSearch,
+  watchIndexProgress,
+} from './semanticSearch';
 
 const SEARCH_DEBOUNCE_MS = 300;
-let searchCatalog;
-let initialization;
-let progress = 0;
-const listeners = new Set();
-
-function getSearchCatalog() {
-  searchCatalog ??= buildSearchCatalog(CATALOG);
-  return searchCatalog;
-}
-
-function prepareSearch() {
-  if (!initialization) {
-    progress = 0;
-    initialization = (async () => {
-      const { model, tokenizer, manifest, catalogIndex } =
-        await modelBundle.load();
-      const encode = createEncoder(model, tokenizer, manifest);
-      const catalog = getSearchCatalog();
-      const vectors = await prepareIndex({
-        catalog,
-        encode,
-        modelVersion: manifest.version,
-        bundledIndex: catalogIndex,
-        storage: AsyncStorage,
-        report: (completed, total) => {
-          progress = Math.round((completed / total) * 100);
-          listeners.forEach(listener => listener(progress));
-        },
-      });
-      return { catalog, encode, vectors };
-    })().catch(error => {
-      initialization = undefined;
-      throw error;
-    });
-  }
-  return initialization;
-}
 
 export function usePerfumeSearch({ query, accord, active, alphabetical }) {
   const text = query.trim();
@@ -55,20 +17,19 @@ export function usePerfumeSearch({ query, accord, active, alphabetical }) {
   const [result, setResult] = useState(null);
 
   useEffect(() => {
-    if (!active || !modelBundle) {
+    if (!active || !hasSemanticModel) {
       return;
     }
     let listening = true;
     const report = percent => setSetup({ status: 'preparing', percent });
-    listeners.add(report);
-    report(progress);
+    const unsubscribe = watchIndexProgress(report);
     prepareSearch().then(
       index => listening && setSetup({ status: 'ready', index }),
       () => listening && setSetup({ status: 'unavailable' }),
     );
     return () => {
       listening = false;
-      listeners.delete(report);
+      unsubscribe();
     };
   }, [active]);
 
@@ -95,7 +56,8 @@ export function usePerfumeSearch({ query, accord, active, alphabetical }) {
             ),
           });
         }
-      } catch {
+      } catch (error) {
+        logSemanticFailure('Search query', error);
         if (current) {
           setResult({ index, text, accord, scores: null });
         }

@@ -3,7 +3,6 @@ import {
   Alert,
   Image,
   Pressable,
-  Share,
   StyleSheet,
   Switch,
   Text,
@@ -18,6 +17,9 @@ import { CURATORS, fragranceById } from '../domain/catalog';
 import { ACCORDS, SCENT_FAMILIES, scentLabel } from '../domain/models';
 import { getNoteArtwork } from '../domain/noteArtwork';
 import { visibleLists } from '../domain/state';
+import { shareProfile } from '../navigation/profileLinks';
+import { useFollowSummary } from '../storage/useFollowSummary';
+import { ProfileConnectionsScreen } from './ProfileConnectionsScreen';
 import { useAppNavigation } from '../navigation/types';
 import { useApp } from '../storage/AppProvider';
 import { useSession } from '../storage/SessionContext';
@@ -38,7 +40,7 @@ import {
 import { colors, s, sans, sansBold } from '../ui/theme';
 
 const tabs = [
-  { value: 'shelf', label: 'MyShelf', icon: 'shelfSelected' },
+  { value: 'shelf', label: 'My Shelf', icon: 'shelfSelected' },
   { value: 'saved', label: 'Saved', icon: 'bookmarkFill' },
 ];
 
@@ -71,14 +73,21 @@ export function UserProfileScreen() {
 
 export function OtherProfileScreen() {
   const { params } = useRoute();
-  if (params?.searchProfile?.id === params?.id) {
-    return <PublicProfile profile={params.searchProfile} />;
+  const { session } = useSession();
+  if (params?.id && params.id === session?.userId) {
+    return <ProfileView />;
+  }
+  if (params?.id && (params.searchProfile?.id === params.id ||
+    (session?.mode === 'supabase' && !CURATORS.some(account => account.id === params.id)))) {
+    return <PublicProfile key={params.id} profile={params.searchProfile ?? { id: params.id }} />;
   }
   return <ProfileView authorId={params?.id} />;
 }
 
 function PublicProfile({ profile }) {
   const nav = useAppNavigation();
+  const { session } = useSession();
+  const social = useFollowSummary(session?.mode === 'supabase' ? profile.id : null, nav.addListener);
   const [result, setResult] = useState({ status: 'loading' });
   useEffect(() => {
     let active = true;
@@ -97,6 +106,10 @@ function PublicProfile({ profile }) {
     return () => { active = false; };
   }, [profile.id]);
   const data = result.data;
+  const photoUri = social.summary ? social.summary.photoUri : profile.photoUri;
+  const openConnections = section => nav.navigate('ProfileDirectory', {
+    authorId: profile.id, name: data.name, section,
+  });
   return (
     <DesignScreen
       paper
@@ -106,17 +119,40 @@ function PublicProfile({ profile }) {
     >
       <View style={styles.profileHero}>
         <View style={styles.identity}>
-          <Avatar photoUri={profile.photoUri} other size={84} />
+          <Avatar photoUri={photoUri} size={84} />
           <View style={s.flex}>
-            <Text style={styles.profileName}>{data?.name || profile.name}</Text>
+            <Text style={styles.profileName}>{data?.name || profile.name || 'Profile'}</Text>
             {data?.bio ? <Text style={designStyles.caption}>{data.bio}</Text> : null}
-            {data && !data.shelfPrivate ? (
-              <Text style={designStyles.caption}>{data.collections.length} Collections</Text>
-            ) : null}
+            {data && (
+              <View style={styles.counts}>
+                {!data.shelfPrivate && (
+                  <Count value={data.collections.length} label="Collections" />
+                )}
+                <Count
+                  value={social.summary?.followers}
+                  label="Followers"
+                  onPress={social.summary ? () => openConnections('followers') : undefined}
+                />
+                <Count
+                  value={social.summary?.following}
+                  label="Following"
+                  onPress={social.summary ? () => openConnections('following') : undefined}
+                />
+              </View>
+            )}
           </View>
         </View>
+        {data && social.summary && (
+          <Button
+            label={social.summary.isFollowing ? 'Unfollow' : 'Follow'}
+            variant={social.summary.isFollowing ? 'secondary' : 'primary'}
+            loading={social.saving}
+            onPress={social.toggle}
+          />
+        )}
+        {data && social.failed && <FollowLoadError onRetry={social.refresh} />}
       </View>
-      <Text style={designStyles.strong}>MyShelf</Text>
+      <Text style={designStyles.strong}>My Shelf</Text>
       {result.status === 'loading' ? <Text style={designStyles.caption}>Loading profile…</Text> : null}
       {result.status === 'error' ? <Empty title="Profile unavailable" body="Could not load this profile. Please try again later." /> : null}
       {data?.shelfPrivate ? <Empty title="Private" body="This user's shelf is private." /> : null}
@@ -125,7 +161,7 @@ function PublicProfile({ profile }) {
         <CollectionRow key={list.id} list={list} onPress={() => nav.navigate('List', {
           id: list.id,
           publicCollection: list,
-          publicAuthor: { id: profile.id, name: data.name, photoUri: profile.photoUri },
+          publicAuthor: { id: profile.id, name: data.name, photoUri },
         })} />
       )) : null}
     </DesignScreen>
@@ -138,6 +174,9 @@ function ProfileView({ authorId }) {
   const [tab, setTab] = useState('shelf');
   const [menuId, setMenuId] = useState(null);
   const own = !authorId;
+  const { session } = useSession();
+  const cloudId = own && session?.mode === 'supabase' ? session.userId : null;
+  const social = useFollowSummary(cloudId, nav.addListener);
   const lists = visibleLists(state);
   const { profile, follows, collections, followers, following } =
     profileActivity(state, authorId, lists);
@@ -157,11 +196,7 @@ function ProfileView({ authorId }) {
 
   const share = async () => {
     try {
-      await Share.share({
-        message: [profile.name + ' on Essenza', profile.bio]
-          .filter(Boolean)
-          .join('\n'),
-      });
+      await shareProfile(profile.name || session.name || 'Profile', cloudId);
     } catch {
       Alert.alert('Could not share profile', 'Please try again.');
     }
@@ -205,16 +240,14 @@ function ProfileView({ authorId }) {
                     <View style={[styles.statBar, styles.statRight]} />
                   </View>
                 </Pressable>
-                <DesignAction
-                  name="share"
-                  label="Share profile"
-                  onPress={share}
-                />
+                {cloudId && (
+                  <DesignAction name="share" label="Share profile" onPress={share} />
+                )}
               </View>
             ) : null}
             <View style={styles.identity}>
               <View style={styles.avatarGroup}>
-                <Avatar photoUri={profile.photoUri} other={!own} size={84} />
+                <Avatar photoUri={profile.photoUri} size={84} />
                 {own ? (
                   <Pressable
                     accessibilityRole="button"
@@ -241,22 +274,23 @@ function ProfileView({ authorId }) {
                     onPress={() => openDirectory('collections')}
                   />
                   <Count
-                    value={followers.length}
+                    value={cloudId ? social.summary?.followers : followers.length}
                     label="Followers"
-                    onPress={() => openDirectory('followers')}
+                    onPress={cloudId && !social.summary ? undefined : () => openDirectory('followers')}
                   />
                   <Count
-                    value={following.length}
+                    value={cloudId ? social.summary?.following : following.length}
                     label="Following"
-                    onPress={() => openDirectory('following')}
+                    onPress={cloudId && !social.summary ? undefined : () => openDirectory('following')}
                   />
                 </View>
               </View>
             </View>
+            {cloudId && social.failed && <FollowLoadError onRetry={social.refresh} />}
             {!own ? (
               <Button
                 label={follows ? 'Unfollow' : 'Follow'}
-                variant="secondary"
+                variant={follows ? 'secondary' : 'primary'}
                 onPress={() => dispatch({ type: 'follow', authorId })}
               />
             ) : null}
@@ -352,6 +386,23 @@ function ProfileView({ authorId }) {
 
 export function ProfileDirectoryScreen() {
   const { params } = useRoute();
+  const { session } = useSession();
+  const { state } = useApp();
+  if (session?.mode === 'supabase' && params?.section !== 'collections' &&
+      !CURATORS.some(account => account.id === params?.authorId)) {
+    return (
+      <ProfileConnectionsScreen
+        key={(params?.authorId || session.userId) + ':' + params?.section}
+        userId={params?.authorId || session.userId}
+        name={params?.name || state.profile.name}
+        section={params?.section}
+      />
+    );
+  }
+  return <LocalProfileDirectory params={params} />;
+}
+
+function LocalProfileDirectory({ params }) {
   const { state } = useApp();
   const nav = useAppNavigation();
   const { authorId, section } = params ?? {};
@@ -429,7 +480,6 @@ export function ProfileDirectoryScreen() {
                 <Avatar
                   photoUri={account.photoUri}
                   size={44}
-                  other={account.id !== state.profile.id}
                 />
                 <View style={s.flex}>
                   <Text numberOfLines={1} style={designStyles.strong}>
@@ -457,17 +507,28 @@ export function ProfileDirectoryScreen() {
   );
 }
 
-function Count({ value, label, onPress }) {
+function FollowLoadError({ onRetry }) {
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={value + ' ' + label}
+    <Pressable accessibilityRole="button" onPress={onRetry} style={styles.followRetry}>
+      <Text style={designStyles.caption}>Could not load followers. Try again</Text>
+    </Pressable>
+  );
+}
+
+function Count({ value, label, onPress }) {
+  const display = value ?? '–';
+  const Container = onPress ? Pressable : View;
+  return (
+    <Container
+      accessible
+      accessibilityRole={onPress ? 'button' : 'text'}
+      accessibilityLabel={value != null ? display + ' ' + label : label + ' count unavailable'}
       onPress={onPress}
       style={styles.count}
     >
-      <Text style={designStyles.text}>{value}</Text>
+      <Text style={designStyles.text}>{display}</Text>
       <Text style={designStyles.caption}>{label}</Text>
-    </Pressable>
+    </Container>
   );
 }
 
@@ -825,7 +886,7 @@ export function PrivacyScreen() {
           : 'Your wear journal is private. Set your preferences for when your profile is shared.'}
       </Text>
       {!isCloud && [
-        ['shelf', 'Private MyShelf'],
+        ['shelf', 'Private My Shelf'],
         ['saved', 'Private Saved'],
       ].map(([section, label]) => (
         <View style={s.between} key={section}>
@@ -941,6 +1002,7 @@ const styles = StyleSheet.create({
     minWidth: 44,
     flexShrink: 1,
   },
+  followRetry: { alignSelf: 'flex-start', minHeight: 44, justifyContent: 'center' },
   collectionsContent: { paddingTop: 16 },
   accountRow: {
     flexDirection: 'row',

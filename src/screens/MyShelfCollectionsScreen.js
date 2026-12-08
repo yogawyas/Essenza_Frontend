@@ -9,6 +9,7 @@ import {
 } from 'react-native';
 import { useApp } from '../storage/AppProvider';
 import { Icon, IconButton, Screen } from '../ui/components';
+import { formatCount } from '../ui/formatText';
 import { colors, s } from '../ui/theme';
 import { ListEntry } from '../ui/ListEntry';
 
@@ -36,11 +37,11 @@ export function MyShelfCollections({ navigation }) {
   return (
     <Screen contentStyle={{ gap: 10 }}>
       <View style={s.between}>
-        <Text style={s.h2}>MyShelf</Text>
+        <Text style={s.h2}>My Shelf</Text>
         <View style={s.row}>
           <IconButton
             name="search"
-            label="Cari MyShelf"
+            label="Search My Shelf"
             active={showSearch}
             onPress={() => {
               setShowSearch(!showSearch);
@@ -49,7 +50,7 @@ export function MyShelfCollections({ navigation }) {
           />
           <IconButton
             name="plus"
-            label="Tambah MyShelf"
+            label="Add Scentlist"
             onPress={() => navigation.navigate('EditList')}
           />
         </View>
@@ -57,8 +58,8 @@ export function MyShelfCollections({ navigation }) {
       {showSearch && (
         <TextInput
           autoFocus
-          placeholder="Cari MyShelf..."
-          accessibilityLabel="Cari MyShelf"
+          placeholder="Search My Shelf..."
+          accessibilityLabel="Search My Shelf"
           value={query}
           onChangeText={setQuery}
           style={styles.search}
@@ -71,11 +72,11 @@ export function MyShelfCollections({ navigation }) {
           style={s.row}
         >
           <Icon name="filter" size={16} />
-          <Text style={s.small}>{recentFirst ? 'Terbaru' : 'Nama A–Z'}</Text>
+          <Text style={s.small}>{recentFirst ? 'Most Recent' : 'Name A–Z'}</Text>
         </Pressable>
         <IconButton
           name={grid ? 'menu' : 'lists'}
-          label={grid ? 'Tampilan daftar' : 'Tampilan grid'}
+          label={grid ? 'List View' : 'Grid View'}
           onPress={() => setGrid(!grid)}
         />
       </View>
@@ -96,17 +97,17 @@ export function MyShelfCollections({ navigation }) {
               <Text style={styles.title} numberOfLines={2}>
                 {list.title}
               </Text>
-              <Text style={s.small}>{list.items.length} Parfum</Text>
+              <Text style={s.small}>{formatCount(list.items.length, 'perfume')}</Text>
             </Pressable>
           ))}
           <Pressable
             accessibilityRole="button"
-            accessibilityLabel="Tambah MyShelf"
+            accessibilityLabel="Add Scentlist"
             style={styles.add}
             onPress={() => navigation.navigate('EditList')}
           >
             <Icon name="plus" size={28} />
-            <Text style={s.small}>Tambah MyShelf</Text>
+            <Text style={s.small}>Add Scentlist</Text>
           </Pressable>
         </View>
       ) : lists.length ? (
@@ -115,7 +116,7 @@ export function MyShelfCollections({ navigation }) {
         ))
       ) : (
         <Text style={s.small}>
-          {query.trim() ? 'Koleksi tidak ditemukan.' : 'Belum ada koleksi.'}
+          {query.trim() ? 'No collections found.' : 'No collections yet.'}
         </Text>
       )}
     </Screen>

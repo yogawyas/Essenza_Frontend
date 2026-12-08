@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, View } from 'react-native';
+import { formatCount } from './formatText';
 import { colors, sans } from './theme';
 
 // How close (in pixels) to the bottom the user must scroll before more load.
@@ -41,21 +42,21 @@ export function useIncrementalList(items, { pageSize = 20, resetKey } = {}) {
 
 // Footer under a paged list: a spinner while more remain (tap to load in case
 // the list is too short to scroll), otherwise the total count.
-export function LoadMoreFooter({ hasMore, total, loadMore, noun = 'items' }) {
+export function LoadMoreFooter({ hasMore, total, loadMore, noun = 'item' }) {
   return hasMore ? (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`Load more ${noun}`}
+      accessibilityLabel={`Load more ${noun}s`}
       onPress={loadMore}
       style={styles.footer}
     >
       <ActivityIndicator color={colors.green} />
-      <Text style={styles.text}>Loading more {noun}…</Text>
+      <Text style={styles.text}>Loading more {noun}s…</Text>
     </Pressable>
   ) : (
     <View style={styles.footer}>
       <Text style={styles.text}>
-        All {total} {noun} shown
+        Showing {formatCount(total, noun)}
       </Text>
     </View>
   );

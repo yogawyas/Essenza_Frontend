@@ -6,7 +6,7 @@ export function enterStudio(nav, state, dispatch, params) {
   }
   Alert.alert(
     'Saved Draft',
-    'Resume Draft yang ada atau ganti dengan eksperimen ini?',
+    'Resume your saved draft or start a new blend?',
     [
       {
         text: 'Cancel',

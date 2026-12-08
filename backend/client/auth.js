@@ -5,6 +5,8 @@ import { ensurePkceCrypto } from './pkceCrypto';
 import publicConfig from './publicConfig';
 import { getSupabaseSessionStorage } from './supabase';
 
+export const EMAIL_CONFIRMATION_REDIRECT = 'com.essenza.app://auth/email-confirmed';
+
 function accountSession(session) {
   const user = session?.user;
   if (!user?.id || !user.email) {
@@ -142,7 +144,10 @@ export class SupabaseAuthRepository {
       return this.auth.signUp({
         email: address,
         password,
-        options: { data: { display_name: displayName } },
+        options: {
+          data: { display_name: displayName },
+          emailRedirectTo: EMAIL_CONFIRMATION_REDIRECT,
+        },
       });
     }, 'Could not register. Check your connection and try again.');
     return accountSession(session);

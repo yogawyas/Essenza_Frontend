@@ -40,6 +40,13 @@ test.each([
   expect(results.map(result => result.fragrance.id)).toEqual(['one']);
 });
 
+test('recognizes a woody accord in a longer query', () => {
+  for (const query of ["Something that's Woody", 'Something that’s Woody']) {
+    const results = rankFragrances(getKeywordMatches(catalog, query));
+    expect(results.map(result => result.fragrance.id)).toEqual(['two']);
+  }
+});
+
 test('exact perfume matches rank before semantic matches and accord filters still apply', () => {
   const scores = new Map([
     ['one', 0.95],

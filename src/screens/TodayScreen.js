@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { useApp } from '../storage/AppProvider';
 import { openShelf, useAppNavigation } from '../navigation/types';
-import { OCCASIONS } from '../domain/models';
+import { OCCASIONS, OCCASION_LABELS } from '../domain/models';
 import { fragranceById } from '../domain/catalog';
 import { recommend } from '../domain/recommendations';
 import { todayLog, weeklyRecap } from '../domain/today';
@@ -18,6 +18,7 @@ import {
   Section,
 } from '../ui/components';
 import { useNow } from '../ui/useNow';
+import { formatCount } from '../ui/formatText';
 import { colors, s } from '../ui/theme';
 export function TodayScreen() {
   const { state } = useApp();
@@ -65,7 +66,7 @@ export function TodayScreen() {
       >
         <Text style={s.label}>
           {now
-            .toLocaleDateString('id-ID', {
+            .toLocaleDateString('en-GB', {
               weekday: 'long',
               day: 'numeric',
               month: 'long',
@@ -75,37 +76,37 @@ export function TodayScreen() {
         <Text style={s.h1}>
           {current
             ? 'Your day,' + '\n' + 'beautifully scented.'
-            : 'Hari ini,' + '\n' + 'pakai apa?'}
+            : 'What are you wearing today?'}
         </Text>
         <Text style={s.body}>
           {current
-            ? 'Momenmu sudah tercatat. Bagaimana kesannya?'
-            : 'Hai, ' +
+            ? 'You logged your scent. How was it?'
+            : 'Hi, ' +
               state.profile.name +
-              '. Mulai dari wangi yang sudah kamu punya.'}
+              '. Start with a perfume you already own.'}
         </Text>
       </View>
       {current && currentFragrance && (
         <View style={styles.hero} accessibilityLiveRegion="polite">
           <View style={s.row}>
             <Icon name="check" color={colors.gold} />
-            <Text style={styles.eyebrow}>NOW WEARING · HARI INI</Text>
+            <Text style={styles.eyebrow}>NOW WEARING</Text>
           </View>
           <View style={s.row}>
             <View style={s.flex}>
               <Text style={styles.heroTitle}>{currentFragrance.name}</Text>
               <Text style={styles.copy}>
-                {current.occasion} · Catatan pribadi
+                {OCCASION_LABELS[current.occasion]} · Private note
               </Text>
             </View>
             <Bottle fragrance={currentFragrance} size={86} />
           </View>
           <Text style={styles.copy}>
             {current.note ||
-              'Tambahkan satu kalimat tentang pengalamanmu. Tidak harus sekarang.'}
+              'Add a note about how it wore.'}
           </Text>
           <Button
-            label={current.note ? 'Edit kesan' : 'Tambah kesan'}
+            label={current.note ? 'Edit Note' : 'Add Note'}
             icon="edit"
             variant="secondary"
             onPress={() =>
@@ -116,7 +117,7 @@ export function TodayScreen() {
             }
           />
           <Button
-            label={choosing ? 'Tutup pilihan lain' : 'Pilih wangi lain'}
+            label={choosing ? 'Hide Other Picks' : 'Choose Another Scent'}
             variant="secondary"
             onPress={() => setChoosing(!choosing)}
           />
@@ -128,7 +129,7 @@ export function TodayScreen() {
             {OCCASIONS.map(item => (
               <Chip
                 key={item}
-                label={item}
+                label={OCCASION_LABELS[item]}
                 selected={occasion === item}
                 onPress={() => setOccasion(item)}
               />
@@ -146,7 +147,7 @@ export function TodayScreen() {
           </View>
           {hero ? (
             <View style={styles.hero}>
-              <Text style={styles.eyebrow}>PILIHAN DARI KOLEKSIMU</Text>
+              <Text style={styles.eyebrow}>PICK FROM YOUR COLLECTION</Text>
               <View style={s.row}>
                 <View style={s.flex}>
                   <Text style={styles.heroTitle}>{hero.fragrance.name}</Text>
@@ -158,7 +159,7 @@ export function TodayScreen() {
                 {hero.reasons.slice(0, 2).join(' ')}
               </Text>
               <Button
-                label="Pakai hari ini"
+                label="Wear Today"
                 icon="drop"
                 variant="secondary"
                 onPress={() => {
@@ -171,7 +172,7 @@ export function TodayScreen() {
                 }}
               />
               <Button
-                label="Lihat parfumnya"
+                label="View Perfume"
                 variant="secondary"
                 onPress={() =>
                   nav.navigate('Fragrance', {
@@ -184,16 +185,16 @@ export function TodayScreen() {
             <Empty
               title={
                 owned.length
-                  ? 'Belum ada pilihan yang sesuai'
-                  : 'Satu parfum untuk memulai'
+                  ? 'No matching perfumes'
+                  : 'Add your first perfume'
               }
               body={
                 owned.length
-                  ? 'Semua pilihan tersaring preferensi aroma yang dihindari. Kamu bisa meninjaunya di profil.'
-                  : 'Tambahkan parfum ke kategori Punya, bukan Wishlist. Rekomendasi harian akan muncul di sini.'
+                  ? 'Your scent preferences filter out all the perfumes you own. You can review them in your profile.'
+                  : 'Add a perfume you own to see daily recommendations here.'
               }
               action={
-                owned.length ? 'Edit preferensi' : 'Tambahkan parfum pertama'
+                owned.length ? 'Edit Preferences' : 'Add a Perfume'
               }
               onAction={() =>
                 owned.length
@@ -206,7 +207,7 @@ export function TodayScreen() {
           )}
           {picks.length > 1 && (
             <View>
-              <Text style={s.h3}>Atau pilih yang ini</Text>
+              <Text style={s.h3}>More Picks</Text>
               {picks.slice(1, 3).map(item => (
                 <FragranceRow
                   key={item.fragrance.id}
@@ -223,7 +224,7 @@ export function TodayScreen() {
         </>
       )}
       <Button
-        label={'Buka My Shelf · ' + owned.length + ' parfum punya'}
+        label={'View My Shelf · ' + formatCount(owned.length, 'perfume')}
         icon="shelf"
         variant="secondary"
         onPress={() =>
@@ -234,29 +235,27 @@ export function TodayScreen() {
         }
       />
       <View style={s.card}>
-        <Text style={s.label}>YOUR WEEK IN SCENTS · 7 HARI TERAKHIR</Text>
+        <Text style={s.label}>YOUR WEEK IN SCENTS · PAST 7 DAYS</Text>
         {recap.ready && top ? (
           <>
             <Text style={s.h2}>
-              {recap.unique} wangi,{'\n'}
-              {recap.days} hari bercerita.
+              {formatCount(recap.unique, 'scent')} across{'\n'}
+              {formatCount(recap.days, 'day')}.
             </Text>
             <Text style={s.body}>
-              {top.name} termasuk yang paling sering tercatat. Ada {recap.total}{' '}
-              catatan dalam periode ini.
+              You wore {top.name} most often. You logged {formatCount(recap.total, 'wear')} this week.
             </Text>
           </>
         ) : (
           <>
-            <Text style={s.h2}>Pelan-pelan,{'\n'}kenali seleramu.</Text>
+            <Text style={s.h2}>Build your weekly recap.</Text>
             <Text style={s.body}>
-              {recap.days} hari tercatat. Ringkasan muncul setelah kamu mencatat
-              pemakaian di 3 hari berbeda dalam 7 hari terakhir.
+              You logged perfume on {formatCount(recap.days, 'day')}. Log a wear on 3 different days in a week to see your recap.
             </Text>
           </>
         )}
         <Button
-          label="Buka journal pribadi"
+          label="Open Journal"
           icon="drop"
           variant="ghost"
           onPress={() => nav.navigate('Journal')}
@@ -267,13 +266,12 @@ export function TodayScreen() {
           <Icon name="studio" />
           <Text style={s.label}>A LITTLE EXPERIMENT</Text>
         </View>
-        <Text style={s.h2}>Bagaimana kalau{'\n'}dua wangimu bertemu?</Text>
+        <Text style={s.h2}>What if you layered two scents?</Text>
         <Text style={s.body}>
-          Eksplorasi karakter virtual di Studio. Tidak perlu membeli parfum
-          baru.
+          Try layering perfumes you already own in Studio.
         </Text>
         <Button
-          label="Eksplorasi di Studio"
+          label="Explore Studio"
           icon="arrow"
           onPress={() =>
             nav.navigate('Home', {
@@ -308,11 +306,11 @@ export function TodayScreen() {
           />
         ))}
         {!discovery.length && (
-          <Text style={s.body}>Belum ada pilihan baru dari katalog.</Text>
+          <Text style={s.body}>No new catalog picks.</Text>
         )}
       </View>
       <Text style={s.small}>
-        Rekomendasi berdasarkan koleksi dan catatanmu.
+        Recommendations are based on your collection and journal.
       </Text>
     </Screen>
   );

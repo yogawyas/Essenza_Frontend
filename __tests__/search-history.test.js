@@ -56,6 +56,8 @@ test('remembers account and perfume searches separately and restores them', asyn
   expect(button('Search again: Omi')).toBeUndefined();
   await act(async () => search().props.onChangeText('Dylan Blue'));
   await act(async () => search().props.onChangeText(''));
+  expect(button('Search again: Dylan Blue')).toBeUndefined();
+  await act(async () => search().props.onFocus());
   expect(button('Search again: Dylan Blue')).toBeDefined();
   await act(async () => tree.unmount());
   mockCategory = 'accounts';

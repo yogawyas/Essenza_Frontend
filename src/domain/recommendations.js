@@ -1,5 +1,5 @@
 import { CATALOG } from './catalog';
-import { scentLabel } from './models';
+import { OCCASION_LABELS, scentLabel } from './models';
 import { canonicalNoteId } from './noteArtwork';
 
 const noteCache = new Map();
@@ -11,6 +11,10 @@ function noteIds(fragrance) {
     noteCache.set(fragrance.id, new Set(names));
   }
   return noteCache.get(fragrance.id);
+}
+
+export function matchesScent(fragrance, scent) {
+  return fragrance.accords.includes(scent) || noteIds(fragrance).has(scent);
 }
 
 export function recommend(state, source, occasion, mood, now = new Date()) {
@@ -40,19 +44,19 @@ export function recommend(state, source, occasion, mood, now = new Date()) {
           ...matches,
           ...noteMatches.map(scent => scentLabel(scent).toLowerCase()),
         ];
-        reasons.push(`Selaras dengan preferensi ${names.join(' & ')}.`);
+        reasons.push(`Matches your preference for ${names.join(' and ')} scents.`);
       }
       if (fragrance.occasions.includes(occasion)) {
         score += 2;
-        reasons.push(`Referensi karakter untuk ${occasion.toLowerCase()}.`);
+        reasons.push(`Fits your plans for ${(OCCASION_LABELS[occasion] ?? occasion).toLowerCase()}.`);
       }
       if (mood && fragrance.accords.includes(mood)) {
         score += 3;
-        reasons.push(`Sesuai arah ${mood} yang kamu pilih.`);
+        reasons.push(`Matches the ${mood} scent you chose.`);
       }
       if (state.favorites.includes(fragrance.id)) {
         score += 1;
-        reasons.push('Ada di favoritmu.');
+        reasons.push('One of your favorites.');
       }
       if (source === 'owned') {
         const latest = state.logs
@@ -66,8 +70,8 @@ export function recommend(state, source, occasion, mood, now = new Date()) {
           score += 1;
           reasons.push(
             latest
-              ? 'Belum tercatat dipakai dalam 7 hari terakhir.'
-              : 'Belum ada catatan pemakaian.',
+              ? 'You have not logged this perfume in the past 7 days.'
+              : 'You have not logged this perfume yet.',
           );
         }
         if (days < 1) {
@@ -76,7 +80,7 @@ export function recommend(state, source, occasion, mood, now = new Date()) {
       }
       if (!reasons.length) {
         reasons.push(
-          'Referensi eksplorasi; tambahkan preferensi agar lebih personal.',
+          'Add scent preferences to personalize your recommendations.',
         );
       }
       return {

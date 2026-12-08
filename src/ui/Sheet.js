@@ -22,6 +22,7 @@ export function Sheet({
   compact = false,
   variant,
   scrollable = true,
+  keyboardAware = false,
 }) {
   const insets = useSafeAreaInsets();
   const { height } = useWindowDimensions();
@@ -29,6 +30,7 @@ export function Sheet({
   const tabHeight = useContext(BottomTabBarHeightContext) || 0;
   const tabOffset = options ? tabHeight : 0;
   const bottomPadding = tabOffset ? 6 : Math.max(insets.bottom, 16);
+  const keyboardBehavior = keyboardAware ? 'height' : Platform.OS === 'ios' ? 'padding' : undefined;
   return (
     <Modal
       transparent
@@ -39,7 +41,7 @@ export function Sheet({
     >
       <KeyboardAvoidingView
         style={[styles.overlay, { paddingBottom: tabOffset }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        behavior={keyboardBehavior}
       >
         <View
           pointerEvents="none"
@@ -59,13 +61,14 @@ export function Sheet({
         <View
           style={[
             styles.panel,
+            keyboardAware && styles.shrinkingPanel,
             compact && styles.compactPanel,
             options && [
               styles.optionsPanel,
               { minHeight: Math.max(0, 238 - tabOffset) },
             ],
             {
-              maxHeight: height * 0.85,
+              maxHeight: keyboardAware ? '85%' : height * 0.85,
               paddingBottom: bottomPadding,
             },
           ]}
@@ -166,6 +169,7 @@ const styles = StyleSheet.create({
     borderTopRightRadius: 28,
     paddingTop: 12,
   },
+  shrinkingPanel: { flexShrink: 1 },
   handle: {
     width: 38,
     height: 4,

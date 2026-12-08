@@ -23,6 +23,7 @@ import Svg, {
   Text as SvgText,
 } from 'react-native-svg';
 import { fragranceById } from '../domain/catalog';
+import { formatCount } from './formatText';
 import { colors, s, sans, sansBold } from './theme';
 const paths = {
   stats: 'M4 20V9h3v11zM10 20V4h3v16zM16 20V12h3v8z',
@@ -372,9 +373,20 @@ export function Bottle({ fragrance, size = 130 }) {
     </Svg>
   );
 }
-export function FragranceRow({ fragrance, onPress, subtitle, right }) {
+export function FragranceRow({
+  fragrance,
+  onPress,
+  subtitle,
+  right,
+  style,
+  thumbnailStyle,
+  textColor,
+  secondaryTextColor,
+}) {
+  const titleTone = textColor ? { color: textColor } : undefined;
+  const detailTone = secondaryTextColor ? { color: secondaryTextColor } : titleTone;
   return (
-    <View style={styles.fragranceRow}>
+    <View style={[styles.fragranceRow, style]}>
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={`View ${fragrance.name}`}
@@ -387,23 +399,17 @@ export function FragranceRow({ fragrance, onPress, subtitle, right }) {
             {
               backgroundColor: fragrance.color + '50',
             },
+            thumbnailStyle,
           ]}
         >
           <Bottle fragrance={fragrance} size={46} />
         </View>
         <View style={s.flex}>
-          <Text style={s.label}>{fragrance.brand.toUpperCase()}</Text>
-          <Text
-            style={[
-              s.h3,
-              {
-                marginVertical: 3,
-              },
-            ]}
-          >
+          <Text style={[s.label, detailTone]}>{fragrance.brand.toUpperCase()}</Text>
+          <Text style={[s.h3, { marginVertical: 3 }, titleTone]}>
             {fragrance.name}
           </Text>
-          <Text style={s.small}>
+          <Text style={[s.small, detailTone]}>
             {subtitle || fragrance.accords.slice(0, 2).join(' · ')}
           </Text>
         </View>
@@ -443,7 +449,7 @@ export function ListCover({ list, large = false }) {
         >
           {list.title}
         </Text>
-        <Text style={styles.coverCount}>{list.items.length} perfumes</Text>
+        <Text style={styles.coverCount}>{formatCount(list.items.length, 'perfume')}</Text>
       </View>
     </View>
   );

@@ -19,12 +19,20 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { EMAIL_CONFIRMATION_REDIRECT } from '../../backend/client/auth';
 import { isGoogleCallbackUrl } from '../../backend/client/googleOAuth';
 import { AuthScreen } from '../screens/AuthScreen';
 import { SplashScreen } from '../screens/SplashScreen';
 import { useApp } from '../storage/AppProvider';
 import { AuthRepository } from '../storage/auth';
 import { SessionContext } from '../storage/SessionContext';
+
+function isEmailConfirmationUrl(url) {
+  return typeof url === 'string' && url.length <= 4096 &&
+    (url === EMAIL_CONFIRMATION_REDIRECT ||
+      url.startsWith(EMAIL_CONFIRMATION_REDIRECT + '?') ||
+      url.startsWith(EMAIL_CONFIRMATION_REDIRECT + '#'));
+}
 
 export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
   const localStore = useApp(Boolean(cloudAuth));
@@ -107,15 +115,15 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
   }, []);
 
   const openStartupScreen = useCallback(
-    nextSession => {
+    (nextSession, emailReturn = false) => {
       returningToIntro.current = false;
-      introProgress.setValue(nextSession ? 1 : 0);
+      introProgress.setValue(nextSession || emailReturn ? 1 : 0);
       pageProgress.setValue(0);
       authOpacity.setValue(1);
       unlock();
       setHomeReady(Boolean(nextSession));
       updateSession(nextSession);
-      setScreen(nextSession ? 'home' : 'splash');
+      setScreen(nextSession ? 'home' : emailReturn ? 'login' : 'splash');
       if (nextSession) {
         onResume?.();
       }
@@ -160,9 +168,13 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
 
     async function handleLink({ url }) {
       if (restoring) {
-        if (isGoogleCallbackUrl(url)) {
+        if (isGoogleCallbackUrl(url) || isEmailConfirmationUrl(url)) {
           queuedUrl = url;
         }
+        return;
+      }
+      if (isEmailConfirmationUrl(url) && !activeSession.current && !authRequest.current) {
+        openStartupScreen(null, true);
         return;
       }
       const nextSession = await completeGoogle(url);
@@ -201,7 +213,7 @@ export function EntryFlow({ children, onReady, onResume, cloudAuth }) {
         }
         if (active) {
           restoring = false;
-          openStartupScreen(nextSession ?? null);
+          openStartupScreen(nextSession ?? null, isEmailConfirmationUrl(startupUrl));
           if (!nextSession && queuedUrl && queuedUrl !== startupUrl) {
             handleLink({ url: queuedUrl });
           }

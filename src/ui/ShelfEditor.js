@@ -15,7 +15,7 @@ export function ShelfEditor({
   item,
   onClose,
   onView,
-  finishLabel = 'View MyShelf',
+  finishLabel = 'View My Shelf',
 }) {
   const { dispatch } = useApp();
   const [status, setStatus] = useState(item?.status || null);

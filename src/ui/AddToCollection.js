@@ -35,7 +35,7 @@ export function AddToCollection({ fragrance, onClose, onCreate, excludeId }) {
   };
 
   return (
-    <Sheet title="Add to MyShelf" onClose={onClose} busy={busy} compact>
+    <Sheet title="Add to My Shelf" onClose={onClose} busy={busy} compact>
       {lists.map(list => {
         const added = list.items.some(
           item => item.fragranceId === fragrance.id,

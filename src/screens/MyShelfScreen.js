@@ -13,6 +13,7 @@ import {
   SearchField,
   designStyles,
 } from '../ui/design';
+import { formatCount } from '../ui/formatText';
 import { Empty } from '../ui/components';
 import { SortSheet } from '../ui/OptionSheet';
 import { ScentlistMenu } from '../ui/ScentlistMenu';
@@ -65,10 +66,10 @@ function MyCollections() {
   return (
     <DesignScreen
       header={
-        <PageHeader title="MyShelf" bordered={false} style={styles.header}>
+        <PageHeader title="My Shelf" bordered={false} style={styles.header}>
           <DesignAction
             name="shelfSearch"
-            label="Search MyShelf"
+            label="Search My Shelf"
             onPress={() => {
               if (searching) {
                 setQuery('');
@@ -92,7 +93,7 @@ function MyCollections() {
         <SearchField
           value={query}
           onChangeText={setQuery}
-          placeholder="Search in MyShelf"
+          placeholder="Search in My Shelf"
         />
       ) : null}
       <View style={s.between}>
@@ -127,7 +128,7 @@ function MyCollections() {
                 {list.title}
               </Text>
               <Text style={designStyles.caption}>
-                {list.items.length} perfumes
+                {formatCount(list.items.length, 'perfume')}
               </Text>
             </Pressable>
           ))}

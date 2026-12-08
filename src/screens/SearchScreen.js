@@ -19,7 +19,9 @@ import { visibleLists } from '../domain/state';
 import { useAppNavigation } from '../navigation/types';
 import { useApp } from '../storage/AppProvider';
 import { useSession } from '../storage/SessionContext';
-import { useSearchHistory } from '../storage/useSearchHistory';
+import { historyEntryKey, useSearchHistory } from '../storage/useSearchHistory';
+import { openScentlist, usePublicScentlists } from '../storage/usePublicScentlists';
+import { formatCount } from '../ui/formatText';
 import { Bottle, Chip } from '../ui/components';
 import { CollectionRow } from '../ui/CollectionRow';
 import {
@@ -38,7 +40,7 @@ import { colors, s, serif } from '../ui/theme';
 
 const categories = [
   { value: 'perfumes', label: 'Perfume' },
-  { value: 'lists', label: 'MyShelf' },
+  { value: 'lists', label: 'My Shelf' },
   { value: 'accounts', label: 'Account' },
 ];
 const isCategory = value =>
@@ -105,12 +107,14 @@ export function SearchScreen() {
   const route = useRoute();
   const { state, dispatch } = useApp();
   const { session } = useSession();
-  const { history, add: addHistory, remove: removeHistory, clear: clearHistory } = useSearchHistory(session);
+  const { history, add: addHistory, addProfile, remove: removeHistory, clear: clearHistory } = useSearchHistory(session);
   const requestedCategory = route.params?.category;
   const [category, setCategory] = useState(
     isCategory(requestedCategory) ? requestedCategory : 'perfumes',
   );
+  const feed = usePublicScentlists(category === 'lists' && session?.mode === 'supabase' ? session.userId : null);
   const [query, setQuery] = useState('');
+  const [searchFocused, setSearchFocused] = useState(false);
   const [accord, setAccord] = useState(null);
   const [alphabetical, setAlphabetical] = useState(false);
   const [sorting, setSorting] = useState(false);
@@ -167,7 +171,8 @@ export function SearchScreen() {
     state.profile,
     ...CURATORS.filter(author => !state.blocked.includes(author.id)),
   ];
-  const lists = visibleLists(state).filter(list => {
+  const lists = [...visibleLists(state), ...feed.lists].filter(list => {
+    if (state.blocked.includes(list.authorId)) return false;
     const fragrances = list.items
       .map(item => fragranceById(item.fragranceId))
       .filter(Boolean);
@@ -177,7 +182,8 @@ export function SearchScreen() {
       matchesQuery(
         query,
         list.title,
-        author?.name,
+        list.publicAuthor?.name ?? author?.name,
+        list.description,
         ...fragrances.map(item => item.name),
       )
     );
@@ -216,6 +222,20 @@ export function SearchScreen() {
             perfumes: paged.visible.slice(index * 2, index * 2 + 2),
           }))
       : items;
+  const showHistory = !query.trim() &&
+    (category === 'accounts' || (category === 'perfumes' && searchFocused)) &&
+    history[category].length > 0;
+  const openAccount = account => {
+    addProfile(account, query);
+    setQuery('');
+    if (account.id === state.profile.id || account.id === session?.userId) {
+      nav.navigate('Home', { screen: 'Profile' });
+    } else {
+      nav.navigate('OtherProfile', session?.mode === 'supabase'
+        ? { id: account.id, searchProfile: account }
+        : { id: account.id });
+    }
+  };
   const renderResult = ({ item }) => {
     if (category === 'perfumes') {
       return (
@@ -242,12 +262,12 @@ export function SearchScreen() {
           <CollectionRow
             list={item}
             subtitle={[
-              count + (count === 1 ? ' perfume' : ' perfumes'),
-              author?.name,
+              formatCount(count, 'perfume'),
+              item.publicAuthor?.name ?? author?.name,
             ]
               .filter(Boolean)
               .join(' · ')}
-            onPress={() => nav.navigate('List', { id: item.id })}
+            onPress={() => openScentlist(nav, item)}
           />
         </View>
       );
@@ -256,18 +276,9 @@ export function SearchScreen() {
       <Pressable
         accessibilityRole="button"
         style={[s.row, styles.result]}
-        onPress={() => {
-          addHistory('accounts', query);
-          return (
-          item.id === state.profile.id || item.id === session?.userId
-            ? nav.navigate('Home', { screen: 'Profile' })
-            : nav.navigate('OtherProfile', session?.mode === 'supabase'
-                ? { id: item.id, searchProfile: { id: item.id, name: item.name, photoUri: item.photoUri } }
-                : { id: item.id })
-          );
-        }}
+        onPress={() => openAccount(item)}
       >
-        <Avatar photoUri={item.photoUri} other={item.id !== state.profile.id} />
+        <Avatar photoUri={item.photoUri} />
         <Text style={designStyles.strong}>{item.name}</Text>
       </Pressable>
     );
@@ -278,25 +289,26 @@ export function SearchScreen() {
       header={<BrandBar navigation={nav} />}
       contentStyle={styles.content}
       list={{
-        data: rows,
-        keyExtractor: item => category + ':' + item.id,
+        data: showHistory && category === 'perfumes' ? [] : rows,
+        keyExtractor: item => category + ':' + (item.entryId ?? item.id),
         renderItem: renderResult,
         onEndReached:
-          category === 'perfumes' && paged.hasMore ? paged.loadMore : undefined,
+          category === 'perfumes' && !showHistory && paged.hasMore ? paged.loadMore : undefined,
         onEndReachedThreshold: 1,
         ListFooterComponent:
-          category === 'perfumes' && paged.total > 0 ? (
+          category === 'perfumes' && !showHistory && paged.total > 0 ? (
             <LoadMoreFooter
               hasMore={paged.hasMore}
               total={paged.total}
               loadMore={paged.loadMore}
-              noun="perfumes"
+              noun="perfume"
             />
           ) : null,
         ListEmptyComponent:
           (category === 'perfumes' && perfumeSearch.searching) ||
           (category === 'accounts' && accountSearchStatus === 'loading') ||
-          (category === 'accounts' && !query.trim() && history.accounts.length > 0) ? null : (
+          (category === 'lists' && ['loading', 'error'].includes(feed.status)) ||
+          showHistory ? null : (
             <Text style={designStyles.caption}>
               {category === 'accounts' && accountSearchStatus === 'error'
                 ? 'Could not search accounts. Check your connection and try again.'
@@ -316,7 +328,9 @@ export function SearchScreen() {
             }
             setQuery(value);
           }}
-          placeholder="Perfume, MyShelf, Account, Brand"
+          onFocus={() => setSearchFocused(true)}
+          onBlur={() => setSearchFocused(false)}
+          placeholder="Perfume, My Shelf, Account, Brand"
         />
         <Segmented
           options={categories}
@@ -361,7 +375,13 @@ export function SearchScreen() {
             <DesignIcon name="filter" />
           </Pressable>
         </View>
-        {!query.trim() && (category === 'accounts' || category === 'perfumes') && history[category].length > 0 ? (
+        {category === 'lists' && feed.status === 'loading' && <Text style={designStyles.caption}>Loading public scentlists…</Text>}
+        {category === 'lists' && feed.status === 'error' && (
+          <Pressable accessibilityRole="button" onPress={feed.retry}>
+            <Text style={designStyles.caption}>Could not load public scentlists. Try again.</Text>
+          </Pressable>
+        )}
+        {showHistory ? (
           <View style={styles.history}>
             <View style={styles.historyHeading}>
               <Text style={styles.historyTitle}>Recent searches</Text>
@@ -369,20 +389,30 @@ export function SearchScreen() {
                 <Text style={styles.historyClear}>Clear all</Text>
               </Pressable>
             </View>
-            {history[category].map(term => (
-              <View key={term} style={styles.historyRow}>
-                <Pressable accessibilityRole="button" accessibilityLabel={'Search again: ' + term} onPress={() => setQuery(term)} style={styles.historyLink}>
-                  <Text style={styles.historyClock}>◷</Text>
-                  <Text numberOfLines={1} style={styles.historyTerm}>{term}</Text>
-                </Pressable>
-                <Pressable accessibilityRole="button" accessibilityLabel={'Remove search: ' + term} onPress={() => removeHistory(category, term)} hitSlop={8} style={styles.historyRemove}>
-                  <Text style={styles.historyRemoveText}>×</Text>
-                </Pressable>
-              </View>
-            ))}
+            {history[category].map(entry => {
+              const profile = typeof entry === 'string' ? null : entry;
+              if (profile && state.blocked.includes(profile.id)) return null;
+              const label = profile?.name ?? entry;
+              return (
+                <View key={historyEntryKey(entry)} style={styles.historyRow}>
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={(profile ? 'View profile: ' : 'Search again: ') + label}
+                    onPress={() => profile ? openAccount(profile) : setQuery(entry)}
+                    style={styles.historyLink}
+                  >
+                    {profile ? <Avatar size={32} photoUri={profile.photoUri} /> : <Text style={styles.historyClock}>◷</Text>}
+                    <Text numberOfLines={1} style={styles.historyTerm}>{label}</Text>
+                  </Pressable>
+                  <Pressable accessibilityRole="button" accessibilityLabel={'Remove search: ' + label} onPress={() => removeHistory(category, entry)} hitSlop={8} style={styles.historyRemove}>
+                    <Text style={styles.historyRemoveText}>×</Text>
+                  </Pressable>
+                </View>
+              );
+            })}
           </View>
         ) : null}
-        {category === 'perfumes' &&
+        {category === 'perfumes' && query.trim() !== '' &&
           (perfumeSearch.status || perfumeSearch.searching) && (
             <SearchStatus search={perfumeSearch} />
           )}

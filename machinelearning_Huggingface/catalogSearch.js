@@ -35,6 +35,14 @@ const stopWords = new Set([
   'wangi',
   'aroma',
   'scent',
+  'something',
+  'that',
+  'is',
+  'i',
+  'want',
+  'looking',
+  'smell',
+  'smells',
 ]);
 
 function normalize(text) {
@@ -53,6 +61,7 @@ export function buildSearchCatalog(catalog) {
       brand,
       concentration,
       description,
+      embeddingDescription,
       accords,
       notes,
       occasions,
@@ -71,6 +80,7 @@ export function buildSearchCatalog(catalog) {
       ...noteNames,
       ...occasionNames,
       description,
+      embeddingDescription,
     ];
     const keywordText = fields.filter(Boolean).join(' ');
     return {
@@ -84,7 +94,7 @@ export function buildSearchCatalog(catalog) {
         accords.length && 'Accords: ' + accords.join(', '),
         noteNames.length && 'Notes: ' + noteNames.join(', '),
         occasionNames.length && 'Occasions: ' + occasionNames.join(', '),
-        description,
+        embeddingDescription ?? description,
       ]
         .filter(Boolean)
         .join('. '),
@@ -94,7 +104,7 @@ export function buildSearchCatalog(catalog) {
 
 export function getKeywordMatches(catalog, query, accord) {
   const normalized = normalize(query);
-  const terms = words(query)
+  const terms = words(query.replace(/['’]s\b/gi, ''))
     .filter(term => !stopWords.has(term))
     .map(term => aliases.get(term) || term);
 

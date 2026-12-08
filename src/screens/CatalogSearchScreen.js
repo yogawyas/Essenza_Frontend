@@ -22,7 +22,7 @@ import {
 import { colors, s } from '../ui/theme';
 import { ListEntry } from '../ui/ListEntry';
 
-const searchTabs = ['Fragrance', 'MyShelf', 'Account'];
+const searchTabs = ['Fragrance', 'My Shelf', 'Account'];
 const searchable = value =>
   value
     .toLowerCase()
@@ -66,7 +66,7 @@ export function CatalogSearchScreen({ navigation }) {
         <TextInput
           value={query}
           onChangeText={setQuery}
-          placeholder="Fragrance, MyShelf, Account, Brand"
+          placeholder="Fragrance, My Shelf, Account, Brand"
           accessibilityLabel="Search fragrances or collections"
           style={styles.input}
           autoCorrect={false}
@@ -150,7 +150,7 @@ export function CatalogSearchScreen({ navigation }) {
           </View>
         </>
       )}
-      {tab === 'MyShelf' &&
+      {tab === 'My Shelf' &&
         (lists.length ? (
           lists.map(list => (
             <ListEntry key={list.id} list={list} navigation={navigation} />

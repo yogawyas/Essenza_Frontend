@@ -4,6 +4,7 @@ import { AppProvider, useApp } from '../src/storage/AppProvider';
 import { HomeScreen } from '../src/screens/HomeScreen';
 import { DesignScreen } from '../src/ui/design';
 jest.mock('@react-navigation/native', () => ({
+  ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({
     navigate: jest.fn(),
   }),

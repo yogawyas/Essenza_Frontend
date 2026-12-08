@@ -1,4 +1,4 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   FlatList,
   Image,
@@ -14,7 +14,7 @@ import {
   SafeAreaView,
   useSafeAreaInsets,
 } from 'react-native-safe-area-context';
-import { SvgXml } from 'react-native-svg';
+import Svg, { Circle, ClipPath, Defs, Path, SvgXml } from 'react-native-svg';
 import { figma } from './figmaAssets';
 import { colors, s, sans, sansBold } from './theme';
 
@@ -165,6 +165,9 @@ export function PageHeader({
 export function SearchField({
   value,
   onChangeText,
+  onFocus,
+  onBlur,
+  onSubmitEditing,
   placeholder,
   compact = false,
   style,
@@ -188,6 +191,9 @@ export function SearchField({
         placeholderTextColor={colors.muted}
         value={value}
         onChangeText={onChangeText}
+        onFocus={onFocus}
+        onBlur={onBlur}
+        onSubmitEditing={onSubmitEditing}
         autoCorrect={false}
         returnKeyType="search"
         style={[styles.searchInput, compact && styles.compactInput]}
@@ -243,19 +249,36 @@ export function Segmented({ options, value, onChange, stacked, style }) {
   );
 }
 
-export function Avatar({ photoUri, other = false, size = 52, style }) {
+export function Avatar({ photoUri, size = 52, style }) {
+  const [failedUri, setFailedUri] = useState(null);
+  const frame = { width: size, height: size, borderRadius: size / 2 };
+  if (photoUri && photoUri !== failedUri) {
+    return (
+      <Image
+        source={{ uri: photoUri }}
+        resizeMode="cover"
+        onError={() => setFailedUri(photoUri)}
+        style={[frame, style]}
+      />
+    );
+  }
   return (
-    <Image
-      source={
-        photoUri
-          ? { uri: photoUri }
-          : other
-          ? figma.otherAvatar
-          : figma.profileAvatar
-      }
-      resizeMode="cover"
-      style={[{ width: size, height: size, borderRadius: size / 2 }, style]}
-    />
+    <View style={[frame, style]}>
+      <Svg width="100%" height="100%" viewBox="0 0 100 100">
+        <Defs>
+          <ClipPath id="avatarCircle">
+            <Circle cx="50" cy="50" r="50" />
+          </ClipPath>
+        </Defs>
+        <Circle cx="50" cy="50" r="50" fill="#E9E9E9" />
+        <Circle cx="50" cy="37" r="18" fill="#989E9E" />
+        <Path
+          d="M10 82 Q50 42 90 82 L100 100 L0 100 Z"
+          fill="#989E9E"
+          clipPath="url(#avatarCircle)"
+        />
+      </Svg>
+    </View>
   );
 }
 

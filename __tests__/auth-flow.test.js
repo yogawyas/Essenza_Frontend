@@ -359,6 +359,14 @@ test('a startup callback is exchanged once when it also arrives as an event', as
   );
 });
 
+test('a confirmation email opens sign in without attempting Google sign in', async () => {
+  const { cloudAuth } = await openCloudApp({
+    initialUrl: 'com.essenza.app://auth/email-confirmed?code=confirmation',
+  });
+  expect(activeAuthScreen().props.mode).toBe('login');
+  expect(cloudAuth.completeGoogleSignIn).not.toHaveBeenCalled();
+});
+
 test('cloud restore can retry without exchanging a queued Google callback over an existing account', async () => {
   const restored = { userId: 'saved-account' };
   const load = jest

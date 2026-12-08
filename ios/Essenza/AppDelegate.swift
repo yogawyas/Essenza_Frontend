@@ -37,7 +37,8 @@ class AppDelegate: UIResponder, UIApplicationDelegate {
     open url: URL,
     options: [UIApplication.OpenURLOptionsKey: Any] = [:]
   ) -> Bool {
-    guard url.scheme == "com.essenza.app", url.host == "auth", url.path == "/callback" else {
+    let authCallback = url.host == "auth" && ["/callback", "/email-confirmed"].contains(url.path)
+    guard url.scheme == "com.essenza.app", authCallback || url.host == "profile" else {
       return false
     }
     return RCTLinkingManager.application(app, open: url, options: options)

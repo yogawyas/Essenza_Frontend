@@ -12,6 +12,12 @@ import { useApp } from '../storage/AppProvider';
 import { openShelf, useAppNavigation } from '../navigation/types';
 import { CURATORS, fragranceById } from '../domain/catalog';
 import { visibleLists } from '../domain/state';
+import { formatCount } from '../ui/formatText';
+import { useSemanticScores } from '../../machinelearning_Huggingface/useSemanticScores';
+import { rankScentlists, shelfQuery, shelfTaste } from '../domain/contextRecommendations';
+import { openScentlist, usePublicScentlists } from '../storage/usePublicScentlists';
+import { useSession } from '../storage/SessionContext';
+import { WeatherRecommendations } from '../ui/WeatherRecommendations';
 import { recommend } from '../domain/recommendations';
 import { OCCASION_LABELS } from '../domain/models';
 import { todayLog } from '../domain/today';
@@ -66,9 +72,15 @@ export function HomeScreen() {
     4,
   );
   const pick = recommend(state, 'owned', 'Kuliah', null, now)[0];
-  const publicLists = visibleLists(state).filter(
-    list => list.authorId !== state.profile.id,
-  );
+  const { session } = useSession();
+  const feed = usePublicScentlists(session?.mode === 'supabase' ? session.userId : null);
+  const availableLists = [
+    ...feed.lists.filter(list => !state.blocked.includes(list.authorId)),
+    ...visibleLists(state).filter(list => list.authorId !== state.profile.id),
+  ];
+  const taste = shelfTaste(state);
+  const scores = useSemanticScores(availableLists.length > 1 ? shelfQuery(taste) : '');
+  const publicLists = rankScentlists(availableLists, taste, state.profile.avoids, scores);
   const openList = id => nav.navigate('List', { id });
   const editLog = log =>
     nav.navigate('Wear', { fragranceId: log.fragranceId, logId: log.id });
@@ -195,8 +207,8 @@ export function HomeScreen() {
         )}
       </HomeSection>
       <HomeSection
-        title="MyShelf"
-        link={state.lists.length + ' Scentlists'}
+        title="My Shelf"
+        link={formatCount(state.lists.length, 'scentlist')}
         onPress={() => openShelf(nav, { section: 'lists' })}
       >
         <View style={styles.shelfGrid}>
@@ -212,7 +224,7 @@ export function HomeScreen() {
                 <Text style={styles.miniTitle} numberOfLines={1}>
                   {list.title}
                 </Text>
-                <Text style={styles.onGreen}>{list.items.length} perfumes</Text>
+                <Text style={styles.onGreen}>{formatCount(list.items.length, 'perfume')}</Text>
               </View>
             </Pressable>
           ))}
@@ -244,11 +256,11 @@ export function HomeScreen() {
           showsHorizontalScrollIndicator={false}
           contentContainerStyle={styles.carousel}
         >
-          {publicLists.map(list => (
+          {publicLists.slice(0, 8).map(list => (
             <Pressable
-              key={list.id}
+              key={list.entryId || list.id}
               accessibilityRole="button"
-              onPress={() => openList(list.id)}
+              onPress={() => openScentlist(nav, list)}
               style={styles.suggestion}
             >
               <CollectionArtwork list={list} style={styles.suggestionImage} />
@@ -257,18 +269,25 @@ export function HomeScreen() {
                   {list.title}
                 </Text>
                 <Text style={styles.suggestionMeta} numberOfLines={1}>
-                  {CURATORS.find(author => author.id === list.authorId)?.name}
-                  {' · '}
-                  {list.items.length} perfumes
+                  {[list.publicAuthor?.name ?? CURATORS.find(author => author.id === list.authorId)?.name,
+                    formatCount(list.items.length, 'perfume')].filter(Boolean).join(' · ')}
                 </Text>
               </View>
             </Pressable>
           ))}
         </ScrollView>
-        {publicLists.length === 0 ? (
-          <Text style={designStyles.caption}>No collections to show.</Text>
-        ) : null}
+        {feed.status === 'error' && (
+          <Pressable accessibilityRole="button" onPress={feed.retry}>
+            <Text style={designStyles.caption}>Could not load public scentlists. Try again.</Text>
+          </Pressable>
+        )}
+        {publicLists.length === 0 && feed.status !== 'error' && (
+          <Text style={designStyles.caption}>
+            {feed.status === 'loading' ? 'Loading public scentlists…' : 'No collections to show.'}
+          </Text>
+        )}
       </HomeSection>
+      <WeatherRecommendations state={state} now={now} onOpenPerfume={id => nav.navigate('Fragrance', { id })} />
       <HomeSection title="A New Direction">
         {discovery.map(({ fragrance }) => (
           <FragranceRow

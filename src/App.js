@@ -1,6 +1,6 @@
-import React, { useCallback, useState } from 'react';
-import { StatusBar, StyleSheet, Text, View } from 'react-native';
-import { DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Linking, StatusBar, StyleSheet, Text, View } from 'react-native';
+import { createNavigationContainerRef, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { createNativeStackNavigator } from '@react-navigation/native-stack';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
 import {
@@ -42,6 +42,8 @@ import { Button } from './ui/components';
 import { Avatar, DesignIcon } from './ui/design';
 import { colors, sans } from './ui/theme';
 import { EntryFlow } from './navigation/EntryFlow';
+import { profileIdFromUrl } from './navigation/profileLinks';
+import { useSession } from './storage/SessionContext';
 import { LaunchSplashScreen } from './screens/LaunchSplashScreen';
 import {
   getAccountSnapshotReader,
@@ -182,7 +184,7 @@ function HomeTabs() {
       <Tabs.Screen
         name="Shelf"
         component={ShelfStack}
-        options={{ title: 'MyShelf' }}
+        options={{ title: 'My Shelf' }}
       />
       <Tabs.Screen name="Profile" component={ProfileStack} />
     </Tabs.Navigator>
@@ -203,10 +205,27 @@ const tabStyles = StyleSheet.create({
 function Welcome() {
   return <ProfileScreen />;
 }
-function Navigation() {
+function Navigation({ profileLink, onProfileLinkOpened }) {
   const { state } = useApp();
+  const { session } = useSession();
+  const [navigation] = useState(createNavigationContainerRef);
+  const [ready, setReady] = useState(false);
+  const lastOpened = useRef(null);
+  useEffect(() => {
+    if (!ready || !state.onboarded || session?.mode !== 'supabase' ||
+        !profileLink || lastOpened.current === profileLink) {
+      return;
+    }
+    lastOpened.current = profileLink;
+    if (profileLink.id === session.userId) {
+      navigation.navigate('Home', { screen: 'Profile' });
+    } else {
+      navigation.navigate('OtherProfile', { id: profileLink.id });
+    }
+    onProfileLinkOpened(profileLink);
+  }, [navigation, onProfileLinkOpened, profileLink, ready, session, state.onboarded]);
   return (
-    <NavigationContainer theme={theme}>
+    <NavigationContainer ref={navigation} onReady={() => setReady(true)} theme={theme}>
       <Root.Navigator
         screenOptions={{
           headerShown: false,
@@ -313,19 +332,19 @@ class ErrorBoundary extends React.Component {
     );
   }
 }
-function AccountNavigation({ client, session, signOut }) {
+function AccountNavigation({ client, session, signOut, profileLink, onProfileLinkOpened }) {
   const [repository] = useState(
     () =>
       new AccountRepository(client, session, getAccountSnapshotReader(client)),
   );
   return (
     <AppProvider accountRepository={repository} onSignOut={signOut}>
-      <Navigation />
+      <Navigation profileLink={profileLink} onProfileLinkOpened={onProfileLinkOpened} />
     </AppProvider>
   );
 }
 
-function PreparedEntry({ onReady, onResume }) {
+function PreparedEntry({ onReady, onResume, profileLink, onProfileLinkOpened }) {
   const [{ client, cloudAuth, configurationError }] = useState(() => {
     try {
       const supabase = getSupabase();
@@ -356,6 +375,8 @@ function PreparedEntry({ onReady, onResume }) {
             client={client}
             session={session}
             signOut={signOut}
+            profileLink={profileLink}
+            onProfileLinkOpened={onProfileLinkOpened}
           />
         )}
       </EntryFlow>
@@ -373,6 +394,36 @@ function PreparedEntry({ onReady, onResume }) {
 export default function App() {
   const [launching, setLaunching] = useState(true);
   const [entryReady, setEntryReady] = useState(false);
+  const [profileLink, setProfileLink] = useState(null);
+  useEffect(() => {
+    let active = true;
+    let receivedEvent = false;
+    function acceptLink(url) {
+      const id = profileIdFromUrl(url);
+      if (!id) {
+        return false;
+      }
+      setProfileLink({ id });
+      return true;
+    }
+    const subscription = Linking.addEventListener('url', ({ url }) => {
+      if (acceptLink(url)) {
+        receivedEvent = true;
+      }
+    });
+    Linking.getInitialURL().then(url => {
+      if (active && !receivedEvent) {
+        acceptLink(url);
+      }
+    }).catch(() => {});
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+  const clearProfileLink = useCallback(opened => {
+    setProfileLink(pending => pending === opened ? null : pending);
+  }, []);
   const finishLaunch = useCallback(() => setLaunching(false), []);
   const finishPreparingEntry = useCallback(() => setEntryReady(true), []);
   return (
@@ -383,6 +434,8 @@ export default function App() {
           <PreparedEntry
             onReady={finishPreparingEntry}
             onResume={finishLaunch}
+            profileLink={profileLink}
+            onProfileLinkOpened={clearProfileLink}
           />
         </ErrorBoundary>
         {launching && (

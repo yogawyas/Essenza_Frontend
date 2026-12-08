@@ -1,5 +1,6 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { formatCount } from './formatText';
 import { s } from './theme';
 
 export function ListEntry({ list, navigation }) {
@@ -13,7 +14,7 @@ export function ListEntry({ list, navigation }) {
         <Text style={s.h3} numberOfLines={2}>
           {list.title}
         </Text>
-        <Text style={s.small}>{list.items.length} Parfum · Koleksi</Text>
+        <Text style={s.small}>{formatCount(list.items.length, 'perfume')} · Collection</Text>
       </View>
       <Text style={s.h3}>›</Text>
     </Pressable>

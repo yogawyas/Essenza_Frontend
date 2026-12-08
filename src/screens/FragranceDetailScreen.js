@@ -29,10 +29,10 @@ export function FragranceDetailScreen() {
   if (!fragrance) {
     return (
       <Screen>
-        <Header title="PARFUM" onBack={() => nav.goBack()} />
+        <Header title="PERFUME" onBack={() => nav.goBack()} />
         <Empty
-          title="Parfum tidak tersedia"
-          body="Kembali untuk memilih parfum lain."
+          title="Perfume unavailable"
+          body="Go back to choose another perfume."
         />
       </Screen>
     );
@@ -43,7 +43,7 @@ export function FragranceDetailScreen() {
       style={{ backgroundColor: colors.white }}
       contentStyle={{ gap: 13 }}
     >
-      <Header title="Parfum" onBack={() => nav.goBack()} />
+      <Header title="Perfume" onBack={() => nav.goBack()} />
       <LinearGradient
         colors={[fragrance.color, colors.white]}
         style={{
@@ -61,7 +61,7 @@ export function FragranceDetailScreen() {
           style={s.small}
           onPress={() => Linking.openURL(photoCredit.source).catch(() => {})}
         >
-          Foto: {photoCredit.author} · CC BY-SA 2.0
+          Photo: {photoCredit.author} · CC BY-SA 2.0
         </Text>
       )}
       <View style={s.between}>
@@ -72,7 +72,7 @@ export function FragranceDetailScreen() {
         </View>
         <IconButton
           name="bookmark"
-          label="Simpan parfum"
+          label="Save Perfume"
           active={state.favorites.includes(fragrance.id)}
           onPress={() => {
             dispatch({ type: 'favorite', fragranceId: fragrance.id });
@@ -80,18 +80,18 @@ export function FragranceDetailScreen() {
         />
       </View>
       <Button
-        label={item ? 'Sudah ditambah ke MyShelf' : '+ Tambah ke MyShelf'}
+        label={item ? 'Already Added to My Shelf' : 'Add to My Shelf'}
         icon={item ? 'check' : 'plus'}
         onPress={() => setEditing(true)}
       />
       {item && (
         <View style={s.card}>
           <Text style={s.label}>
-            MY SHELF · {SHELF_LABELS[item.status].toUpperCase()}
+            My Shelf · {SHELF_LABELS[item.status].toUpperCase()}
           </Text>
-          <Text style={s.body}>{item.format} · Tersimpan di perangkatmu.</Text>
+          <Text style={s.body}>{item.format} · Saved on this device.</Text>
           <Button
-            label="Lihat MyShelf"
+            label="View My Shelf"
             variant="secondary"
             icon="shelf"
             onPress={() =>
@@ -112,23 +112,23 @@ export function FragranceDetailScreen() {
       <Text style={s.body}>{fragrance.description}</Text>
       <FragranceNotes key={fragrance.id} fragrance={fragrance} />
       <Button
-        label="Catat pemakaian"
+        label="Log Wear"
         icon="drop"
         variant="secondary"
         onPress={() => nav.navigate('Wear', { fragranceId: fragrance.id })}
       />
       {item && (
         <Button
-          label="Hapus dari shelf"
+          label="Remove from My Shelf"
           variant="danger"
           onPress={() =>
             Alert.alert(
-              'Hapus dari shelf?',
-              'Catatan pemakaian dan favorit tetap tersimpan.',
+              'Remove from My Shelf?',
+              'Your wear log and favorites will stay saved.',
               [
-                { text: 'Batal', style: 'cancel' },
+                { text: 'Cancel', style: 'cancel' },
                 {
-                  text: 'Hapus',
+                  text: 'Remove',
                   style: 'destructive',
                   onPress: () => {
                     dispatch({
