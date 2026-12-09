@@ -9,6 +9,9 @@ import { visibleLists } from '../domain/state';
 import { useAppNavigation } from '../navigation/types';
 import { formatCount } from '../ui/formatText';
 import { useApp } from '../storage/AppProvider';
+import { useSession } from '../storage/SessionContext';
+import { useScentlistSocial } from '../storage/useScentlistSocial';
+import { ScentlistComments } from '../ui/ScentlistComments';
 import { CollectionArtwork } from '../ui/CollectionRow';
 import { AddToCollection } from '../ui/AddToCollection';
 import { AddPerfumeSheet } from '../ui/AddPerfumeSheet';
@@ -36,8 +39,36 @@ export function CollectionScreen() {
   return <LocalCollectionScreen />;
 }
 
+function useCloudUserId() {
+  const { session } = useSession();
+  return session?.mode === 'supabase' ? session.userId : null;
+}
+
+function LikeControl({ activity }) {
+  const { social } = activity;
+  if (!social) {
+    return null;
+  }
+  const likes = formatCount(social.likes, 'like');
+  return (
+    <View style={styles.likeRow}>
+      {social.canInteract ? (
+        <IconButton
+          name="heart"
+          label={social.liked ? 'Unlike scentlist' : 'Like scentlist'}
+          active={social.liked}
+          onPress={activity.toggleLike}
+        />
+      ) : null}
+      <Text style={designStyles.caption}>{likes}</Text>
+    </View>
+  );
+}
+
 function PublicCollection({ list, author }) {
   const nav = useAppNavigation();
+  const userId = useCloudUserId();
+  const activity = useScentlistSocial(userId && author?.id, list.id);
   const perfumes = list.items.map(item => ({ item, fragrance: fragranceById(item.fragranceId) }))
     .filter(entry => entry.fragrance);
   const hasArtwork = Boolean(list.cover || perfumes.some(({ fragrance }) => fragrance.photo));
@@ -79,6 +110,7 @@ function PublicCollection({ list, author }) {
             <DesignIcon name="chevron" />
           </Pressable>
         ) : null}
+        <LikeControl activity={activity} />
       </View>
       <View style={styles.publicList}>
         <View style={styles.publicListHeader}>
@@ -101,6 +133,9 @@ function PublicCollection({ list, author }) {
           <Text style={styles.publicUnavailable}>Some perfumes are not available in this version of the catalog.</Text>
         ) : null}
       </View>
+      <View style={styles.publicComments}>
+        <ScentlistComments activity={activity} />
+      </View>
     </DesignScreen>
   );
 }
@@ -117,6 +152,8 @@ function LocalCollectionScreen() {
   const [menuPerfume, setMenuPerfume] = useState(null);
   const list = visibleLists(state).find(item => item.id === params?.id);
   const own = list?.authorId === state.profile.id;
+  const userId = useCloudUserId();
+  const activity = useScentlistSocial(own ? userId : null, list?.id);
   const author = own
     ? state.profile
     : CURATORS.find(item => item.id === list?.authorId);
@@ -188,7 +225,10 @@ function LocalCollectionScreen() {
               <Text style={styles.title}>{list.title}</Text>
               {own ? (
                 <Text style={designStyles.caption}>
-                  {formatCount(visibleItems.length, 'perfume')} · 0 likes
+                  {formatCount(visibleItems.length, 'perfume')}
+                  {activity.social
+                    ? ' · ' + formatCount(activity.social.likes, 'like')
+                    : ''}
                 </Text>
               ) : (
                 <Pressable
@@ -296,9 +336,11 @@ function LocalCollectionScreen() {
               body={query ? 'Try another search.' : undefined}
             />
           ) : null}
-          {!own || visibleItems.length ? (
+          {own ? (
+            <ScentlistComments activity={activity} />
+          ) : (
             <Feedback kind="scentlist" target={list.id} />
-          ) : null}
+          )}
           {panel === 'sort' ? (
             <SortSheet
               alphabetical={alphabetical}
@@ -467,6 +509,8 @@ const styles = StyleSheet.create({
   publicEmptyTitle: { fontFamily: serif, fontSize: 19, color: colors.green },
   publicEmptyBody: { fontFamily: sans, fontSize: 13, lineHeight: 19, color: colors.muted },
   publicUnavailable: { ...s.small, paddingVertical: 8 },
+  publicComments: { paddingTop: 28, paddingBottom: 12 },
+  likeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4, minHeight: 44 },
   intro: { gap: 6 },
   hero: {
     marginHorizontal: -16,

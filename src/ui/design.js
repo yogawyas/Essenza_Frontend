@@ -16,6 +16,7 @@ import {
 } from 'react-native-safe-area-context';
 import Svg, { Circle, ClipPath, Defs, Path, SvgXml } from 'react-native-svg';
 import { figma } from './figmaAssets';
+import { useUnreadNotifications } from '../storage/useUnreadNotifications';
 import { colors, s, sans, sansBold } from './theme';
 
 export function DesignIcon({ name, style }) {
@@ -109,6 +110,7 @@ export function DesignScreen({
 }
 
 export function BrandBar({ navigation }) {
+  const unread = useUnreadNotifications(navigation);
   return (
     <View style={styles.bar}>
       <View style={styles.brand}>
@@ -121,11 +123,24 @@ export function BrandBar({ navigation }) {
           label="History"
           onPress={() => navigation.navigate('History')}
         />
-        <DesignAction
-          name="bell"
-          label="Notifications"
-          onPress={() => navigation.navigate('Notifications')}
-        />
+        <View>
+          <DesignAction
+            name="bell"
+            label={
+              unread
+                ? 'Notifications, ' + (unread >= 100 ? '99+' : unread) + ' new'
+                : 'Notifications'
+            }
+            onPress={() => navigation.navigate('Notifications')}
+          />
+          {unread ? (
+            <View style={styles.badge} pointerEvents="none">
+              <Text style={styles.badgeText}>
+                {unread >= 100 ? '99+' : unread}
+              </Text>
+            </View>
+          ) : null}
+        </View>
         <DesignAction
           name="settings"
           label="Settings"
@@ -155,7 +170,9 @@ export function PageHeader({
             hitSlop={styles.backHitSlop}
           />
         ) : null}
-        <Text style={[s.h2, styles.title]}>{title}</Text>
+        <Text style={[s.h2, styles.title]} numberOfLines={1}>
+          {title}
+        </Text>
       </View>
       {children ? <View style={styles.actions}>{children}</View> : null}
     </View>
@@ -309,12 +326,27 @@ const styles = StyleSheet.create({
   },
   brand: { flexDirection: 'row', alignItems: 'center' },
   brandName: { fontFamily: sans, color: colors.green, fontSize: 20 },
-  heading: { flexDirection: 'row', alignItems: 'center', flexShrink: 1 },
-  title: { color: colors.green, fontSize: 24, lineHeight: 32 },
+  heading: { flex: 1, flexDirection: 'row', alignItems: 'center', marginRight: 8 },
+  title: { flexShrink: 1, color: colors.green, fontSize: 24, lineHeight: 32 },
   back: { minWidth: 29, alignItems: 'flex-start' },
   backIcon: { transform: [{ rotate: '180deg' }] },
   backHitSlop: { left: 8, right: 8 },
   actions: { flexDirection: 'row', alignItems: 'center' },
+  badge: {
+    position: 'absolute',
+    top: 6,
+    right: 4,
+    minWidth: 18,
+    height: 18,
+    paddingHorizontal: 4,
+    borderRadius: 9,
+    borderWidth: 1.5,
+    borderColor: colors.canvas,
+    backgroundColor: colors.danger,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeText: { fontFamily: sansBold, fontSize: 10, lineHeight: 12, color: colors.white },
   action: {
     minWidth: 44,
     minHeight: 44,

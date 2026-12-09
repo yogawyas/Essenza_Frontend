@@ -930,17 +930,7 @@ export function HelpScreen() {
   );
 }
 
-export function NotificationsScreen() {
-  const nav = useAppNavigation();
-  return (
-    <DesignScreen
-      paper
-      header={<PageHeader title="Notifications" onBack={nav.goBack} />}
-    >
-      <Empty title="No notifications" body="You’re all caught up." />
-    </DesignScreen>
-  );
-}
+export { NotificationsScreen } from './NotificationsScreen';
 
 const styles = StyleSheet.create({
   profileGradient: {

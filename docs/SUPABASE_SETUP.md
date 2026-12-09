@@ -122,5 +122,18 @@ Untuk menampilkan foto profil dalam hasil pencarian, terapkan juga [migrasi foto
 ## Follow, Share Profile, dan konfirmasi email
 
 - Terapkan migrasi `20261208000000_profile_connections.sql` ke project Supabase yang dipakai APK agar akun dapat saling follow. Jalankan skrip uji `backend/supabase/tests/profile_connections.sql` di database development yang sudah dimigrasi.
+
+## Like, komentar, dan notifikasi Scentlist
+
+Terapkan [migrasi sosial Scentlist](../backend/supabase/migrations/20261209000000_scentlist_social.sql) setelah migrasi follow dan feed Scentlist publik. Migrasi ini:
+
+- menambah kolom `created_at` pada `essenza_follows` (follow lama mendapat waktu saat migrasi dijalankan);
+- membuat tabel `essenza_scentlist_likes` dan `essenza_scentlist_comments`. Scentlist dialamatkan dengan `owner_id` + `list_id` karena isinya tetap berada di snapshot akun pemilik. Kedua tabel tidak dapat dibaca langsung oleh klien; akses hanya lewat fungsi berikut;
+- `get_essenza_scentlist_social`, `set_essenza_scentlist_like`, `add_essenza_scentlist_comment`, `delete_essenza_scentlist_comment`: like dan komentar hanya bisa diberikan pada Scentlist publik milik orang lain (bukan milik sendiri). Pemilik dapat membaca dan menghapus komentar di Scentlist-nya, penulis dapat menghapus komentarnya sendiri. Komentar 1–280 karakter, maksimal 10 per menit per akun;
+- `list_essenza_notifications`: follow, like, dan komentar terbaru untuk akun yang sedang masuk, 30 per halaman.
+
+Lalu terapkan [migrasi badge notifikasi](../backend/supabase/migrations/20261209000001_notification_badge.sql). Migrasi ini membuat tabel `essenza_notification_reads` (waktu terakhir tiap akun membuka Notifications, disimpan di server agar sama di semua perangkat), `count_essenza_unread_notifications` untuk angka di ikon lonceng, dan `mark_essenza_notifications_seen` yang dipanggil saat layar Notifications dibuka. Akun yang sudah ada dianggap sudah membaca semua notifikasi saat migrasi dijalankan.
+
+Jalankan [skrip uji](../backend/supabase/tests/scentlist_social.sql) di database development yang sudah dimigrasi.
 - Di **Authentication → URL Configuration → Redirect URLs**, tambahkan `com.essenza.app://auth/email-confirmed`. Gunakan `{{ .ConfirmationURL }}` pada template Confirm signup. Kirim ulang konfirmasi untuk menguji perubahan karena email lama tetap menyimpan URL lama.
 - Build ulang APK setelah perubahan manifest. Tes tautan `com.essenza.app://profile/<uuid>` pada perangkat yang sudah memasang APK dengan membuka Essenza dari tautan saat ditutup dan saat terbuka. Aplikasi chat yang tidak mengenali skema khusus mungkin menampilkan tautannya sebagai teks. Tautan HTTPS yang dapat dibuka langsung dari aplikasi chat memerlukan domain serta konfigurasi App Links atau Universal Links.
