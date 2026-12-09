@@ -18,6 +18,9 @@ jest.mock('../backend/client/supabase', () => ({ getSupabase: () => ({ rpc: mock
 jest.mock('../machinelearning_Huggingface/usePerfumeSearch', () => ({
   usePerfumeSearch: () => ({ results: [] }),
 }));
+jest.mock('../src/ui/useNow', () => ({
+  useNow: () => new Date(2026, 3, 10),
+}));
 jest.mock('@react-navigation/native', () => ({
   ...jest.requireActual('@react-navigation/native'),
   useNavigation: () => ({ navigate: mockNavigate, setParams: jest.fn() }),

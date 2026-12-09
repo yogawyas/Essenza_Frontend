@@ -431,13 +431,14 @@ export function SearchScreen() {
 function SearchStatus({ search }) {
   const preparing = search.status === 'preparing';
   const busy = preparing || search.searching;
+  if (!busy && (search.status === 'unavailable' || search.queryFailed)) {
+    return null;
+  }
   let label = 'Semantic search available offline';
   if (preparing) {
     label = 'Preparing offline search… ' + search.progress + '%';
   } else if (search.searching) {
     label = 'Searching by scent…';
-  } else if (search.status === 'unavailable' || search.queryFailed) {
-    label = 'Semantic search is unavailable. Showing keyword results.';
   }
   return (
     <View style={styles.searchStatus} accessibilityLiveRegion="polite">

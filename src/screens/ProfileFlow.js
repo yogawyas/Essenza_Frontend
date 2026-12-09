@@ -19,12 +19,16 @@ import { getNoteArtwork } from '../domain/noteArtwork';
 import { visibleLists } from '../domain/state';
 import { shareProfile } from '../navigation/profileLinks';
 import { useFollowSummary } from '../storage/useFollowSummary';
+import { useSavedScentlists } from '../storage/useSavedScentlists';
+import { openScentlist } from '../storage/usePublicScentlists';
 import { ProfileConnectionsScreen } from './ProfileConnectionsScreen';
 import { useAppNavigation } from '../navigation/types';
 import { useApp } from '../storage/AppProvider';
 import { useSession } from '../storage/SessionContext';
 import { CollectionRow } from '../ui/CollectionRow';
+import { ConfirmLogoutDialog } from '../ui/ConfirmLogoutDialog';
 import { ScentlistMenu } from '../ui/ScentlistMenu';
+import { SeasonalProfileAvatar } from '../ui/SeasonalProfileAvatar';
 import { OptionSheet } from '../ui/OptionSheet';
 import { pickLibraryPhoto } from '../ui/photoLibrary';
 import { Button, Empty, FragranceRow } from '../ui/components';
@@ -119,7 +123,7 @@ function PublicProfile({ profile }) {
     >
       <View style={styles.profileHero}>
         <View style={styles.identity}>
-          <Avatar photoUri={photoUri} size={84} />
+          <SeasonalProfileAvatar photoUri={photoUri} />
           <View style={s.flex}>
             <Text style={styles.profileName}>{data?.name || profile.name || 'Profile'}</Text>
             {data?.bio ? <Text style={designStyles.caption}>{data.bio}</Text> : null}
@@ -177,6 +181,7 @@ function ProfileView({ authorId }) {
   const { session } = useSession();
   const cloudId = own && session?.mode === 'supabase' ? session.userId : null;
   const social = useFollowSummary(cloudId, nav.addListener);
+  const cloudSaved = useSavedScentlists(cloudId, own && tab === 'saved', nav);
   const lists = visibleLists(state);
   const { profile, follows, collections, followers, following } =
     profileActivity(state, authorId, lists);
@@ -247,7 +252,7 @@ function ProfileView({ authorId }) {
             ) : null}
             <View style={styles.identity}>
               <View style={styles.avatarGroup}>
-                <Avatar photoUri={profile.photoUri} size={84} />
+                <SeasonalProfileAvatar photoUri={profile.photoUri} />
                 {own ? (
                   <Pressable
                     accessibilityRole="button"
@@ -323,6 +328,20 @@ function ProfileView({ authorId }) {
                 />
               ))
             : null}
+          {!hidden && tab === 'saved' ? cloudSaved.lists.map(list => (
+            <CollectionRow
+              key={list.entryId}
+              list={list}
+              subtitle={list.publicAuthor.name}
+              onPress={() => openScentlist(nav, list)}
+            />
+          )) : null}
+          {tab === 'saved' && cloudSaved.status === 'loading' ? (
+            <Text style={designStyles.caption}>Loading saved scentlists…</Text>
+          ) : null}
+          {tab === 'saved' && cloudSaved.status === 'error' ? (
+            <Button label="Retry Saved Scentlists" variant="secondary" onPress={cloudSaved.refresh} />
+          ) : null}
           {perfumes.map(fragrance => (
             <FragranceRow
               key={fragrance.id}
@@ -361,7 +380,7 @@ function ProfileView({ authorId }) {
               title="Private"
               body="This part of the profile is private."
             />
-          ) : !entries.length && !perfumes.length ? (
+          ) : !entries.length && !perfumes.length && (tab !== 'saved' || (!cloudSaved.lists.length && cloudSaved.status !== 'loading' && cloudSaved.status !== 'error')) ? (
             <Empty
               title={
                 tab === 'saved' ? 'Nothing saved yet' : 'No collections yet'
@@ -536,6 +555,7 @@ export function SettingsScreen() {
   const { state, dispatch, isCloud } = useApp();
   const { session, signOut } = useSession();
   const nav = useAppNavigation();
+  const [confirmLogout, setConfirmLogout] = useState(false);
   const rows = [
     ['preference', 'Scent Preference', () => nav.navigate('Preference')],
     ['help', 'Help and About', () => nav.navigate('Help')],
@@ -543,11 +563,7 @@ export function SettingsScreen() {
     [
       'logout',
       'Log Out',
-      () =>
-        Alert.alert('Log out?', isCloud ? 'Your data will stay in your account.' : 'Your data will stay on this device.', [
-          { text: 'Cancel', style: 'cancel' },
-          { text: 'Log Out', onPress: signOut },
-        ]),
+      () => setConfirmLogout(true),
     ],
   ];
   return (
@@ -615,6 +631,15 @@ export function SettingsScreen() {
           }
         />
       </View>
+      <ConfirmLogoutDialog
+        visible={confirmLogout}
+        isCloud={isCloud}
+        onCancel={() => setConfirmLogout(false)}
+        onConfirm={() => {
+          setConfirmLogout(false);
+          signOut?.();
+        }}
+      />
     </DesignScreen>
   );
 }

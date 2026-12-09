@@ -25,6 +25,22 @@ export function setScentlistLike(ownerId, listId, liked) {
   });
 }
 
+export function getScentlistSaved(ownerId, listId) {
+  return socialRequest('get_essenza_scentlist_saved', { p_owner_id: ownerId, p_list_id: listId });
+}
+
+export function setScentlistSaved(ownerId, listId, saved) {
+  return socialRequest('set_essenza_scentlist_saved', { p_owner_id: ownerId, p_list_id: listId, p_saved: saved });
+}
+
+export function listSavedScentlists() {
+  return socialRequest('list_essenza_saved_scentlists', {});
+}
+
+export function listDeviceNotifications() {
+  return socialRequest('list_essenza_device_notifications', {});
+}
+
 export function addScentlistComment(ownerId, listId, body) {
   return socialRequest('add_essenza_scentlist_comment', {
     p_owner_id: ownerId,

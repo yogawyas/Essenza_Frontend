@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Alert,
   Pressable,
@@ -8,6 +8,7 @@ import {
   View,
 } from 'react-native';
 import { makeId } from '../domain/models';
+import { addPerfumeReview, deletePerfumeReview, listPerfumeReviews } from '../../backend/client/perfumeReviews';
 import { useApp } from '../storage/AppProvider';
 import { Avatar, DesignIcon, designStyles } from './design';
 import { colors, s, sans, serif } from './theme';
@@ -38,15 +39,36 @@ function relativeDate(value) {
   return 'Today';
 }
 
-export function PerfumeReviews({ fragranceId }) {
-  const { state, dispatch } = useApp();
+export function PerfumeReviews({ fragranceId, onInputFocus, onInputBlur }) {
+  const { state, dispatch, isCloud } = useApp();
   const [message, setMessage] = useState('');
   const [rating, setRating] = useState(1);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
-  const reviews = state.feedback.filter(
+  const inputRef = useRef(null);
+  const [cloudReviews, setCloudReviews] = useState([]);
+  const [loadStatus, setLoadStatus] = useState('loading');
+  const requestVersion = useRef(0);
+  const refresh = useCallback(async () => {
+    const version = ++requestVersion.current;
+    setLoadStatus('loading');
+    try {
+      const data = await listPerfumeReviews(fragranceId);
+      if (version === requestVersion.current) {
+        setCloudReviews(data);
+        setLoadStatus('ready');
+      }
+    } catch {
+      if (version === requestVersion.current) setLoadStatus('error');
+    }
+  }, [fragranceId]);
+  useEffect(() => {
+    if (isCloud) refresh();
+    return () => { requestVersion.current += 1; };
+  }, [isCloud, refresh]);
+  const reviews = isCloud ? cloudReviews : state.feedback.filter(
     entry => entry.kind === 'perfume' && entry.target === fragranceId,
-  );
+  ).map(entry => ({ ...entry, name: state.profile.name, photoUri: state.profile.photoUri, canDelete: true }));
 
   const post = async () => {
     if (pending.current || !message.trim()) {
@@ -54,7 +76,20 @@ export function PerfumeReviews({ fragranceId }) {
     }
     pending.current = true;
     setBusy(true);
-    const saved = await dispatch({
+    let saved = false;
+    if (isCloud) {
+      try {
+        const version = ++requestVersion.current;
+        const data = await addPerfumeReview(fragranceId, message.trim(), rating);
+        if (version === requestVersion.current) {
+          setCloudReviews(data);
+          setLoadStatus('ready');
+        }
+        saved = true;
+      } catch (error) {
+        Alert.alert('Could not post review', error?.code === '54000' ? error.message : 'Check your connection and try again.');
+      }
+    } else saved = await dispatch({
       type: 'feedback',
       entry: {
         id: makeId('feedback'),
@@ -79,7 +114,19 @@ export function PerfumeReviews({ fragranceId }) {
       {
         text: 'Delete',
         style: 'destructive',
-        onPress: () => dispatch({ type: 'deleteFeedback', id }),
+        onPress: async () => {
+          if (!isCloud) return dispatch({ type: 'deleteFeedback', id });
+          try {
+            const version = ++requestVersion.current;
+            const data = await deletePerfumeReview(id);
+            if (version === requestVersion.current) {
+              setCloudReviews(data);
+              setLoadStatus('ready');
+            }
+          } catch {
+            Alert.alert('Could not delete review', 'Check your connection and try again.');
+          }
+        },
       },
     ]);
 
@@ -100,6 +147,9 @@ export function PerfumeReviews({ fragranceId }) {
           <ReviewStars rating={rating} onChange={setRating} disabled={busy} />
         </View>
         <TextInput
+          ref={inputRef}
+          onFocus={() => onInputFocus?.(inputRef.current)}
+          onBlur={onInputBlur}
           accessibilityLabel="Write down your review"
           placeholder="Write down your review..."
           placeholderTextColor={colors.muted}
@@ -120,25 +170,31 @@ export function PerfumeReviews({ fragranceId }) {
           <Text style={styles.postText}>{busy ? 'Posting…' : 'Post'}</Text>
         </Pressable>
       </View>
+      {isCloud && loadStatus === 'loading' ? <Text style={styles.empty}>Loading reviews…</Text> : null}
+      {isCloud && loadStatus === 'error' ? (
+        <Pressable accessibilityRole="button" onPress={refresh}>
+          <Text style={styles.empty}>Could not load reviews. Tap to try again.</Text>
+        </Pressable>
+      ) : null}
       {reviews.map(entry => {
         const date = relativeDate(entry.createdAt);
         return (
           <Pressable
             key={entry.id}
-            onLongPress={() => deleteReview(entry.id)}
-            accessibilityLabel={state.profile.name + ', ' + entry.message}
-            accessibilityActions={[{ name: 'delete', label: 'Delete review' }]}
+            onLongPress={entry.canDelete ? () => deleteReview(entry.id) : undefined}
+            accessibilityLabel={(entry.name || 'Essenza member') + ', ' + entry.message}
+            accessibilityActions={entry.canDelete ? [{ name: 'delete', label: 'Delete review' }] : []}
             onAccessibilityAction={({ nativeEvent }) => {
-              if (nativeEvent.actionName === 'delete') {
+              if (entry.canDelete && nativeEvent.actionName === 'delete') {
                 deleteReview(entry.id);
               }
             }}
             style={styles.review}
           >
-            <Avatar photoUri={state.profile.photoUri} size={36} />
+            <Avatar photoUri={entry.photoUri} size={36} />
             <View style={s.flex}>
               <View style={styles.reviewMeta}>
-                <Text style={designStyles.strong}>{state.profile.name}</Text>
+                <Text style={designStyles.strong}>{entry.name || 'Essenza member'}</Text>
                 {date ? <Text style={styles.date}>{date}</Text> : null}
                 {entry.rating ? <ReviewStars rating={entry.rating} /> : null}
               </View>
@@ -147,7 +203,7 @@ export function PerfumeReviews({ fragranceId }) {
           </Pressable>
         );
       })}
-      {reviews.length === 0 ? (
+      {reviews.length === 0 && (!isCloud || loadStatus === 'ready') ? (
         <Text style={styles.empty}>There are no reviews yet</Text>
       ) : null}
     </View>

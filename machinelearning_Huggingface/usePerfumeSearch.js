@@ -10,6 +10,7 @@ import {
 } from './semanticSearch';
 
 const SEARCH_DEBOUNCE_MS = 300;
+const MODEL_RETRY_DELAYS_MS = [1500, 4000];
 
 export function usePerfumeSearch({ query, accord, active, alphabetical }) {
   const text = query.trim();
@@ -21,14 +22,30 @@ export function usePerfumeSearch({ query, accord, active, alphabetical }) {
       return;
     }
     let listening = true;
+    let retryTimer;
     const report = percent => setSetup({ status: 'preparing', percent });
     const unsubscribe = watchIndexProgress(report);
-    prepareSearch().then(
-      index => listening && setSetup({ status: 'ready', index }),
-      () => listening && setSetup({ status: 'unavailable' }),
-    );
+    const loadModel = attempt => {
+      prepareSearch().then(
+        index => listening && setSetup({ status: 'ready', index }),
+        () => {
+          if (!listening) return;
+          if (attempt < MODEL_RETRY_DELAYS_MS.length) {
+            setSetup({ status: 'preparing', percent: 0 });
+            retryTimer = setTimeout(
+              () => loadModel(attempt + 1),
+              MODEL_RETRY_DELAYS_MS[attempt],
+            );
+          } else {
+            setSetup({ status: 'unavailable' });
+          }
+        },
+      );
+    };
+    loadModel(0);
     return () => {
       listening = false;
+      clearTimeout(retryTimer);
       unsubscribe();
     };
   }, [active]);
@@ -94,9 +111,10 @@ export function usePerfumeSearch({ query, accord, active, alphabetical }) {
 
   return {
     results,
-    status: setup?.status,
+    status: hasSemanticModel ? setup?.status : 'unavailable',
     progress: setup?.percent,
-    searching: Boolean(active && text && index && !currentResult),
+    searching: Boolean(active && text && hasSemanticModel &&
+      (setup?.status === 'preparing' || !setup || (index && !currentResult))),
     queryFailed: currentResult?.scores === null,
   };
 }

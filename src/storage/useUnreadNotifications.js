@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { AppState } from 'react-native';
 import { countUnreadNotifications } from '../../backend/client/scentlistSocial';
 import { useSession } from './SessionContext';
+import { syncActivity } from './activityNotifications';
 
 const REFRESH_MS = 60000;
 
@@ -20,6 +21,7 @@ export function useUnreadNotifications(navigation) {
     try {
       const value = await countUnreadNotifications();
       if (revision.current === request) setCount(Number(value) || 0);
+      await syncActivity(cloud);
     } catch {
       // Keep the last known count; the next refresh will try again.
     }

@@ -15,6 +15,7 @@ import { colors, s, sans, sansBold } from '../ui/theme';
 export function describeNotification(item) {
   const list = item.listTitle ? '“' + item.listTitle + '”' : 'your scentlist';
   if (item.kind === 'follow') return 'started following you';
+  if (item.kind === 'save') return 'saved ' + list;
   if (item.kind === 'like') return 'liked ' + list;
   return 'commented on ' + list;
 }

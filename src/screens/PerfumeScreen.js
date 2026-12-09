@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Keyboard, Platform, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
 import { fragranceById } from '../domain/catalog';
@@ -21,6 +21,32 @@ export function PerfumeScreen() {
   const { state, dispatch } = useApp();
   const nav = useAppNavigation();
   const [adding, setAdding] = useState(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+  const scrollRef = useRef(null);
+  const scrollOffset = useRef(0);
+  const keyboardTop = useRef(null);
+  const focusedReviewInput = useRef(null);
+  const scrollToReview = () => {
+    focusedReviewInput.current?.measureInWindow((x, y, inputWidth, height) => {
+      if (keyboardTop.current == null || !focusedReviewInput.current) return;
+      const hidden = y + height + 24 - keyboardTop.current;
+      if (hidden > 0) {
+        scrollRef.current?.scrollTo({ y: scrollOffset.current + hidden, animated: true });
+      }
+    });
+  };
+  useEffect(() => {
+    const show = Keyboard.addListener('keyboardDidShow', event => {
+      keyboardTop.current = event.endCoordinates.screenY;
+      if (Platform.OS === 'android') setKeyboardInset(event.endCoordinates.height);
+      requestAnimationFrame(scrollToReview);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      keyboardTop.current = null;
+      setKeyboardInset(0);
+    });
+    return () => { show.remove(); hide.remove(); };
+  }, []);
   const fragrance = fragranceById(params?.id);
   const saved = fragrance && state.favorites.includes(fragrance.id);
   const added = state.lists.some(list =>
@@ -29,6 +55,13 @@ export function PerfumeScreen() {
   return (
     <DesignScreen
       paper
+      scrollRef={scrollRef}
+      automaticallyAdjustKeyboardInsets
+      keyboardBottomInset={keyboardInset}
+      onScroll={event => { scrollOffset.current = event.nativeEvent.contentOffset.y; }}
+      onContentSizeChange={() => {
+        if (keyboardTop.current != null) requestAnimationFrame(scrollToReview);
+      }}
       header={<PageHeader title="Perfume" onBack={nav.goBack} />}
     >
       {fragrance ? (
@@ -88,7 +121,15 @@ export function PerfumeScreen() {
             variant="secondary"
             onPress={() => nav.navigate('JournalDetail', { id: fragrance.id })}
           />
-          <PerfumeReviews key={fragrance.id} fragranceId={fragrance.id} />
+          <PerfumeReviews
+            key={fragrance.id}
+            fragranceId={fragrance.id}
+            onInputFocus={input => {
+              focusedReviewInput.current = input;
+              if (Keyboard.isVisible()) scrollToReview();
+            }}
+            onInputBlur={() => { focusedReviewInput.current = null; }}
+          />
           {adding ? (
             <AddToCollection
               fragrance={fragrance}

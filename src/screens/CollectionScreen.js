@@ -11,6 +11,7 @@ import { formatCount } from '../ui/formatText';
 import { useApp } from '../storage/AppProvider';
 import { useSession } from '../storage/SessionContext';
 import { useScentlistSocial } from '../storage/useScentlistSocial';
+import { useScentlistSave } from '../storage/useScentlistSave';
 import { ScentlistComments } from '../ui/ScentlistComments';
 import { CollectionArtwork } from '../ui/CollectionRow';
 import { AddToCollection } from '../ui/AddToCollection';
@@ -18,7 +19,7 @@ import { AddPerfumeSheet } from '../ui/AddPerfumeSheet';
 import { OptionSheet, SortSheet } from '../ui/OptionSheet';
 import { ScentlistMenu } from '../ui/ScentlistMenu';
 import { figma } from '../ui/figmaAssets';
-import { Empty, FragranceRow, IconButton } from '../ui/components';
+import { Button, Empty, FragranceRow, IconButton } from '../ui/components';
 import { Feedback } from '../ui/Feedback';
 import {
   Avatar,
@@ -69,6 +70,7 @@ function PublicCollection({ list, author }) {
   const nav = useAppNavigation();
   const userId = useCloudUserId();
   const activity = useScentlistSocial(userId && author?.id, list.id);
+  const save = useScentlistSave(author?.id, list.id, Boolean(userId && author?.id && userId !== author.id));
   const perfumes = list.items.map(item => ({ item, fragrance: fragranceById(item.fragranceId) }))
     .filter(entry => entry.fragrance);
   const hasArtwork = Boolean(list.cover || perfumes.some(({ fragrance }) => fragrance.photo));
@@ -111,6 +113,17 @@ function PublicCollection({ list, author }) {
           </Pressable>
         ) : null}
         <LikeControl activity={activity} />
+        {save.saved !== null ? (
+          <Button
+            label={save.saved ? 'Remove from Saved' : 'Save Scentlist'}
+            variant={save.saved ? 'secondary' : 'primary'}
+            loading={save.busy}
+            onPress={save.toggle}
+          />
+        ) : null}
+        {save.status === 'error' ? (
+          <Button label="Retry Saved Status" variant="secondary" onPress={save.retry} />
+        ) : null}
       </View>
       <View style={styles.publicList}>
         <View style={styles.publicListHeader}>

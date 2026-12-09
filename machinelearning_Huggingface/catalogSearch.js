@@ -12,6 +12,9 @@ const aliases = new Map([
   ['malam', 'evening'],
   ['kerja', 'work'],
   ['kuliah', 'college'],
+  ['sekolah', 'college'],
+  ['school', 'college'],
+  ['kampus', 'college'],
   ['santai', 'casual'],
 ]);
 
@@ -51,6 +54,44 @@ function normalize(text) {
 
 function words(text) {
   return normalize(text).match(/[\p{L}\p{N}]+/gu) || [];
+}
+
+// These common situations provide an offline fallback while the multilingual
+// model loads or if it is unavailable. Unknown text still goes to the model.
+function queryIntent(query) {
+  const text = normalize(query);
+  if (/\b(tidak|bukan|tanpa|not|without|avoid)\b/.test(text)) return null;
+  if (/\b(hutan|forest|woodland|hujan|rain|rainy|petrichor)\b/.test(text)) return 'forest';
+  if (/\b(kerja|kantor|meeting|rapat|klien|client|office|work|interview)\b/.test(text)) return 'work';
+  if (/\b(sekolah|school|kuliah|kampus|campus|kelas|class)\b/.test(text)) return 'school';
+  if (/\b(siang|daytime|daylight|afternoon)\b/.test(text)) return 'daytime';
+  return null;
+}
+
+function intentRelevance(entry, intent) {
+  if (intent === 'work') {
+    return (entry.fragrance.occasions || []).some(occasion =>
+      ['kerja', 'work'].includes(normalize(occasion)),
+    ) ? 1 : 0;
+  }
+  if (intent === 'school') {
+    return (entry.fragrance.occasions || []).some(occasion =>
+      ['kuliah', 'college', 'school', 'sekolah'].includes(normalize(occasion)),
+    ) ? 1 : 0;
+  }
+  if (intent === 'daytime') {
+    return (entry.fragrance.occasions || []).some(occasion =>
+      ['kuliah', 'santai', 'college', 'casual'].includes(normalize(occasion)),
+    ) ? 1 : 0;
+  }
+  if (intent === 'forest') {
+    const accords = entry.fragrance.accords || [];
+    return (accords.includes('woody') ? 3 : 0) +
+      (accords.includes('green') ? 2 : 0) +
+      (accords.includes('fresh') ? 1 : 0) +
+      (entry.vocabulary.has('earthy') ? 1 : 0);
+  }
+  return 0;
 }
 
 export function buildSearchCatalog(catalog) {
@@ -104,6 +145,7 @@ export function buildSearchCatalog(catalog) {
 
 export function getKeywordMatches(catalog, query, accord) {
   const normalized = normalize(query);
+  const intent = queryIntent(query);
   const terms = words(query.replace(/['’]s\b/gi, ''))
     .filter(term => !stopWords.has(term))
     .map(term => aliases.get(term) || term);
@@ -112,6 +154,7 @@ export function getKeywordMatches(catalog, query, accord) {
     .filter(({ fragrance }) => !accord || fragrance.accords.includes(accord))
     .map(entry => {
       let priority = 0;
+      const relevance = intentRelevance(entry, intent);
       if (!normalized) {
         priority = 1;
       } else if (entry.identity.includes(normalized)) {
@@ -124,15 +167,17 @@ export function getKeywordMatches(catalog, query, accord) {
       ) {
         priority = 1;
       }
-      return { ...entry, priority };
+      if (!priority && relevance > 0) priority = 1;
+      return { ...entry, priority, relevance };
     });
 }
 
 export function rankFragrances(candidates, scores, threshold = 0.3) {
   return candidates
-    .map(({ id, fragrance, priority }) => ({
+    .map(({ id, fragrance, priority, relevance = 0 }) => ({
       fragrance,
       priority,
+      relevance,
       similarity: scores?.get(id),
     }))
     .filter(
@@ -140,7 +185,7 @@ export function rankFragrances(candidates, scores, threshold = 0.3) {
     )
     .sort(
       (a, b) =>
-        b.priority - a.priority || (b.similarity ?? -1) - (a.similarity ?? -1),
+        b.priority - a.priority || b.relevance - a.relevance || (b.similarity ?? -1) - (a.similarity ?? -1),
     )
     .slice(0, scores ? 20 : undefined);
 }

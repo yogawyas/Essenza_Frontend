@@ -37,8 +37,8 @@ import { colors, s, sans, sansBold, serif } from '../ui/theme';
 function HomeSection({ title, link, onPress, children }) {
   return (
     <View style={styles.section}>
-      <View style={s.between}>
-        <Text style={styles.heading}>{title}</Text>
+      <View style={styles.sectionHeader}>
+        <Text accessibilityRole="header" numberOfLines={1} style={styles.heading}>{title}</Text>
         {link ? (
           <Pressable accessibilityRole="button" onPress={onPress} hitSlop={10}>
             <Text style={designStyles.caption}>{link} ›</Text>
@@ -309,7 +309,9 @@ export function HomeScreen() {
 
 const styles = StyleSheet.create({
   section: { gap: 8, marginBottom: 5 },
+  sectionHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   heading: {
+    flex: 1,
     fontFamily: serif,
     color: colors.green,
     fontSize: 24,

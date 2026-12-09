@@ -6,6 +6,8 @@ import publicConfig from './publicConfig';
 import { getSupabaseSessionStorage } from './supabase';
 
 export const EMAIL_CONFIRMATION_REDIRECT = 'com.essenza.app://auth/email-confirmed';
+let authOperation = Promise.resolve();
+let restoringSession = false;
 
 function accountSession(session) {
   const user = session?.user;
@@ -67,19 +69,17 @@ export class SupabaseAuthRepository {
     this.auth = client.auth;
     this.googleOAuth = new GoogleOAuth(this.auth, storage, config);
     this.sessionStorage = sessionStorage;
-    this.authOperation = Promise.resolve();
-    this.restoring = false;
   }
 
   enqueueAuth(operation) {
-    const next = this.authOperation.then(operation, operation);
-    this.authOperation = next;
+    const next = authOperation.then(operation, operation);
+    authOperation = next;
     return next;
   }
 
   load() {
     return this.enqueueAuth(async () => {
-      this.restoring = true;
+      restoringSession = true;
       try {
         const { session } = await request(async () => {
           const result = await this.auth.getSession();
@@ -91,7 +91,7 @@ export class SupabaseAuthRepository {
         }, 'Could not restore your session. Check your connection and try again.');
         return { session: accountSession(session) };
       } finally {
-        this.restoring = false;
+        restoringSession = false;
       }
     });
   }
@@ -163,6 +163,10 @@ export class SupabaseAuthRepository {
         () => this.auth.signOut({ scope: 'local' }),
         'Could not log out. Please try again.',
       );
+      const { NativeModules, Platform } = require('react-native');
+      if (Platform.OS === 'android') {
+        await NativeModules.EssenzaNotifications?.stop().catch(() => {});
+      }
     });
   }
 
@@ -192,7 +196,7 @@ export class SupabaseAuthRepository {
     const {
       data: { subscription },
     } = this.auth.onAuthStateChange(event => {
-      if (event === 'SIGNED_OUT' && !this.restoring) {
+      if (event === 'SIGNED_OUT' && !restoringSession) {
         onSignedOut();
       }
     });

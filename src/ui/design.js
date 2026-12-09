@@ -66,12 +66,15 @@ export function DesignScreen({
   background,
   onScroll,
   list,
+  automaticallyAdjustKeyboardInsets,
+  keyboardBottomInset = 0,
+  onContentSizeChange,
 }) {
   const { bottom } = useSafeAreaInsets();
   const contentContainerStyle = [
     styles.content,
     contentStyle,
-    { paddingBottom: bottom + 16 },
+    { paddingBottom: bottom + 16 + keyboardBottomInset },
   ];
   return (
     <SafeAreaView
@@ -96,6 +99,8 @@ export function DesignScreen({
       ) : (
         <ScrollView
           ref={scrollRef}
+          automaticallyAdjustKeyboardInsets={automaticallyAdjustKeyboardInsets}
+          onContentSizeChange={onContentSizeChange}
           onScroll={onScroll}
           scrollEventThrottle={onScroll ? 100 : undefined}
           keyboardShouldPersistTaps="handled"

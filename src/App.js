@@ -51,6 +51,7 @@ import {
 } from '../backend/client/supabase';
 import { SupabaseAuthRepository } from '../backend/client/auth';
 import { AccountRepository } from '../backend/client/AccountRepository';
+import { startActivityNotifications } from './storage/activityNotifications';
 const Root = createNativeStackNavigator();
 const Feature = createNativeStackNavigator();
 const Tabs = createBottomTabNavigator();
@@ -337,6 +338,9 @@ function AccountNavigation({ client, session, signOut, profileLink, onProfileLin
     () =>
       new AccountRepository(client, session, getAccountSnapshotReader(client)),
   );
+  useEffect(() => {
+    startActivityNotifications(session.userId).catch(() => {});
+  }, [session.userId]);
   return (
     <AppProvider accountRepository={repository} onSignOut={signOut}>
       <Navigation profileLink={profileLink} onProfileLinkOpened={onProfileLinkOpened} />
