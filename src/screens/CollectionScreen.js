@@ -1,5 +1,5 @@
-import React, { useRef, useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
+import React, { useEffect, useRef, useState } from 'react';
+import { Image, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
 import { CURATORS, fragranceById } from '../domain/catalog';
@@ -40,6 +40,29 @@ export function CollectionScreen() {
   return <LocalCollectionScreen />;
 }
 
+function useCommentKeyboard() {
+  const scrollRef = useRef(null);
+  const commentFocused = useRef(false);
+
+  useEffect(() => {
+    const subscription = Keyboard.addListener('keyboardDidShow', () => {
+      if (commentFocused.current) {
+        scrollRef.current?.scrollToEnd({ animated: true });
+      }
+    });
+    return () => subscription.remove();
+  }, []);
+
+  return {
+    scrollRef,
+    onFocus: () => {
+      commentFocused.current = true;
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    },
+    onBlur: () => { commentFocused.current = false; },
+  };
+}
+
 function useCloudUserId() {
   const { session } = useSession();
   return session?.mode === 'supabase' ? session.userId : null;
@@ -67,6 +90,7 @@ function LikeControl({ activity }) {
 }
 
 function PublicCollection({ list, author }) {
+  const commentKeyboard = useCommentKeyboard();
   const nav = useAppNavigation();
   const userId = useCloudUserId();
   const activity = useScentlistSocial(userId && author?.id, list.id);
@@ -82,6 +106,8 @@ function PublicCollection({ list, author }) {
   return (
     <DesignScreen
       paper
+      scrollRef={commentKeyboard.scrollRef}
+      automaticallyAdjustKeyboardInsets
       contentStyle={styles.publicContent}
       header={<PageHeader title="Collection" onBack={nav.goBack} bordered={false} />}
     >
@@ -147,13 +173,14 @@ function PublicCollection({ list, author }) {
         ) : null}
       </View>
       <View style={styles.publicComments}>
-        <ScentlistComments activity={activity} />
+        <ScentlistComments activity={activity} onFocus={commentKeyboard.onFocus} onBlur={commentKeyboard.onBlur} />
       </View>
     </DesignScreen>
   );
 }
 
 function LocalCollectionScreen() {
+  const commentKeyboard = useCommentKeyboard();
   const { params } = useRoute();
   const { state, dispatch } = useApp();
   const nav = useAppNavigation();
@@ -207,6 +234,8 @@ function LocalCollectionScreen() {
   };
   return (
     <DesignScreen
+      scrollRef={commentKeyboard.scrollRef}
+      automaticallyAdjustKeyboardInsets
       header={<PageHeader title="Collection" onBack={nav.goBack} />}
     >
       {list ? (
@@ -350,7 +379,7 @@ function LocalCollectionScreen() {
             />
           ) : null}
           {own ? (
-            <ScentlistComments activity={activity} />
+            <ScentlistComments activity={activity} onFocus={commentKeyboard.onFocus} onBlur={commentKeyboard.onBlur} />
           ) : (
             <Feedback kind="scentlist" target={list.id} />
           )}

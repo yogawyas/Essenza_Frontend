@@ -1,26 +1,47 @@
 # Android activity notifications
 
-Essenza uses Android JobScheduler and Supabase; Firebase is not required. The app
-checks follow and saved-scentlist activity while open and schedules periodic
-checks when it is in the background. Android controls the exact timing (at
-least 15 minutes) and may defer work for battery, network, device restart or
-force-stop restrictions. A force-stopped app must be opened again.
+Android builds with `android/app/google-services.json` support FCM for new
+follows, likes, comments, and saves on Scentlists. Existing notification history
+and unread counts are still served by Supabase. Builds without the Firebase
+config still show the in-app notification history.
 
-## Database setup
+## Configure Supabase
 
-Apply the existing profile connections, public scentlists, scentlist social and
-notification badge migrations first. Then apply
-`backend/supabase/migrations/20261209000003_saved_scentlist_notifications.sql`
-to the Supabase project used by the app. The migration creates the saved-list
-records and read-only notification RPCs and does not require a service-role key
-in the app. Follow the team's usual migration or SQL Editor procedure.
+1. In Firebase Project Settings, confirm that the **Firebase Cloud Messaging API
+   (V1)** is enabled. Create a service account key with permission to send FCM
+   messages for that project. In Supabase Dashboard → Edge Functions → Secrets,
+   store the complete JSON as `ESSENZA_FCM_SERVICE_ACCOUNT`. Keep the key out of
+   the Android app and source control.
+2. Generate a separate random webhook secret and store it in Edge Function
+   Secrets as `ESSENZA_PUSH_WEBHOOK_SECRET`. Use the same value in Supabase Vault
+   under the name `essenza_push_webhook_secret`. Add another Vault secret named
+   `essenza_push_url` with value
+   `https://<project-ref>.supabase.co/functions/v1/essenza-push`.
+3. Apply
+   [the FCM migration](../backend/supabase/migrations/20261215000000_essenza_fcm.sql)
+   in the same project that the APK uses, after the previous social and saved
+   Scentlist migrations. This migration installs all four activity triggers.
+4. From the repository root, with the Supabase CLI signed in, deploy the function
+   to that project. Its configuration disables the gateway JWT requirement
+   because the function checks the dedicated webhook secret itself.
 
-## Manual check
+   ```powershell
+   supabase --workdir backend functions deploy essenza-push --project-ref <project-ref>
+   ```
 
-Build and install a new APK on Android, sign into two separate accounts, open the
-app and grant notification permission. With the first account, follow the second
-account or save one of its public scentlists. The other device should show an
-Essenza activity notification. Foreground polling can take about a minute; a
-background check is scheduled at least 15 minutes apart and may take longer.
-The first successful check initializes the notification history rather than
-alerting for old activity. Saved public scentlists appear under Profile > Saved.
+## Build and check on real devices
+
+Build a new APK with `android/gradlew assembleRelease`. Sign into two different
+accounts, then allow notifications on the recipient device. Open the app once
+with a network connection to register the device. Swipe away the app on the
+recipient device and create a follow, like, comment, or save on the other device.
+The push should arrive without waiting for a scheduled poll. Tapping it opens
+Essenza. Force Stop from Android Settings can suspend push delivery until the
+app is opened again.
+
+The app registers the device on sign-in and refreshes registration when resumed.
+The server binds device registration to the Supabase session. The Android
+receiver checks that the message recipient matches the signed-in account. Only
+new events are sent, and if FCM delivery fails, the activity is still available
+in the in-app inbox. Failed dispatches can be inspected in Edge Function logs
+and the database's pg_net request history.

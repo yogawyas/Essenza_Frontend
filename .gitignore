@@ -86,3 +86,7 @@ yarn-error.log
 /machinelearning_Huggingface/bundle.local.js
 
 /.essenza-model/
+
+/android/app/google-services.json
+*firebase-adminsdk*.json
+service-account.json

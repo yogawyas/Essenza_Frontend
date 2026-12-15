@@ -2,3 +2,7 @@ project_id = "essenza"
 
 [functions.essenza-account]
 verify_jwt = true
+
+[functions.essenza-push]
+verify_jwt = false
+entrypoint = "./functions/essenza-push/index.js"

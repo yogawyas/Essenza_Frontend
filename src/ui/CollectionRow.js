@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { fragranceById } from '../domain/catalog';
 import { DesignIcon, designStyles } from './design';
@@ -18,6 +18,7 @@ const covers = {
 };
 
 export function CollectionArtwork({ list, style }) {
+  const [failedSource, setFailedSource] = useState(null);
   const gallerySource = list.cover?.startsWith('data:image/')
     ? { uri: list.cover }
     : null;
@@ -28,10 +29,16 @@ export function CollectionArtwork({ list, style }) {
     list.items
       .map(item => fragranceById(item.fragranceId)?.photo)
       .find(Boolean);
+  const sourceKey = source?.uri ?? source;
   return (
     <View style={[styles.artwork, { backgroundColor: list.color }, style]}>
-      {source ? (
-        <Image source={source} style={styles.image} resizeMode="cover" />
+      {source && sourceKey !== failedSource ? (
+        <Image
+          source={source}
+          style={styles.image}
+          resizeMode="cover"
+          onError={() => setFailedSource(sourceKey)}
+        />
       ) : (
         <Image
           source={figma.emptyCover}

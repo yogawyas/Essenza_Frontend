@@ -31,7 +31,7 @@ import { ScentlistMenu } from '../ui/ScentlistMenu';
 import { SeasonalProfileAvatar } from '../ui/SeasonalProfileAvatar';
 import { OptionSheet } from '../ui/OptionSheet';
 import { pickLibraryPhoto } from '../ui/photoLibrary';
-import { Button, Empty, FragranceRow } from '../ui/components';
+import { Button, Empty, FragranceRow, Icon } from '../ui/components';
 import {
   Avatar,
   DesignAction,
@@ -767,6 +767,7 @@ function ProfileField({ label, value, onChangeText, limit, multiline }) {
 }
 
 function ScentTile({ scent, status, onPress, last }) {
+  const [failedSource, setFailedSource] = useState(null);
   const label = scentLabel(scent);
   const accent = status === 'avoid' ? colors.danger : colors.green;
   const artwork = getNoteArtwork(
@@ -784,11 +785,18 @@ function ScentTile({ scent, status, onPress, last }) {
       style={[styles.scentTile, last && styles.scentTileLast]}
     >
       <View style={[styles.scentFrame, status && { borderColor: accent }]}>
-        <Image
-          source={artwork.source}
-          style={[styles.scentImage, !status && styles.scentIdle]}
-          resizeMode="cover"
-        />
+        {artwork.source && artwork.source !== failedSource ? (
+          <Image
+            source={artwork.source}
+            style={[styles.scentImage, !status && styles.scentIdle]}
+            resizeMode="cover"
+            onError={() => setFailedSource(artwork.source)}
+          />
+        ) : (
+          <View style={styles.scentPlaceholder}>
+            <Icon name="drop" color={colors.muted} size={24} />
+          </View>
+        )}
         {status ? (
           <View style={[styles.scentBadge, { backgroundColor: accent }]}>
             <Text style={styles.scentBadgeText}>
@@ -1116,6 +1124,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.canvas,
   },
   scentImage: { width: '100%', height: '100%' },
+  scentPlaceholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   scentIdle: { opacity: 0.55 },
   scentBadge: {
     position: 'absolute',

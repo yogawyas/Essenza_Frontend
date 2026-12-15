@@ -19,7 +19,7 @@ export function timeAgo(value, now = Date.now()) {
 
 // Comments on a scentlist shared through Supabase. The owner reads and
 // moderates them; other signed-in people can also write one.
-export function ScentlistComments({ activity }) {
+export function ScentlistComments({ activity, onFocus, onBlur }) {
   const nav = useAppNavigation();
   const [message, setMessage] = useState('');
   const { social, status, saving } = activity;
@@ -92,6 +92,8 @@ export function ScentlistComments({ activity }) {
             label="Write a comment"
             value={message}
             onChangeText={setMessage}
+            onFocus={onFocus}
+            onBlur={onBlur}
             maxLength={280}
             multiline
           />

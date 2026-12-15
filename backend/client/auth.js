@@ -1,4 +1,4 @@
-import { AppState } from 'react-native';
+import { AppState, NativeModules, Platform } from 'react-native';
 import { createAuthStorage } from './authStorage';
 import { GoogleOAuth } from './googleOAuth';
 import { ensurePkceCrypto } from './pkceCrypto';
@@ -8,6 +8,12 @@ import { getSupabaseSessionStorage } from './supabase';
 export const EMAIL_CONFIRMATION_REDIRECT = 'com.essenza.app://auth/email-confirmed';
 let authOperation = Promise.resolve();
 let restoringSession = false;
+
+function clearAndroidNotificationAccount() {
+  if (Platform.OS === 'android') {
+    NativeModules.EssenzaNotifications?.stop().catch(() => {});
+  }
+}
 
 function accountSession(session) {
   const user = session?.user;
@@ -163,10 +169,6 @@ export class SupabaseAuthRepository {
         () => this.auth.signOut({ scope: 'local' }),
         'Could not log out. Please try again.',
       );
-      const { NativeModules, Platform } = require('react-native');
-      if (Platform.OS === 'android') {
-        await NativeModules.EssenzaNotifications?.stop().catch(() => {});
-      }
     });
   }
 
@@ -197,6 +199,7 @@ export class SupabaseAuthRepository {
       data: { subscription },
     } = this.auth.onAuthStateChange(event => {
       if (event === 'SIGNED_OUT' && !restoringSession) {
+        clearAndroidNotificationAccount();
         onSignedOut();
       }
     });

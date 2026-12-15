@@ -2,6 +2,12 @@
 
 Layar React Native baru ditulis dalam JavaScript. SVG di `assets/Design` adalah referensi asli. Splash, dekorasi auth, dan banner registrasi dirender sebagai SVG. Pada layar lain, gambar yang tertanam di ekspor Figma diambil sebagai WebP dan layout dibuat dengan komponen React Native yang dapat disentuh, digulir, dan diperbarui dari data aplikasi.
 
+## Penyimpanan gambar katalog
+
+Aplikasi memuat foto dari Supabase Storage di bucket `essenza-catalog`, dengan awalan `v1/`. Subfolder `catalog/` menampung gambar hasil scraping, `notes/` menampung gambar bahan dan accord, dan `fragrance/` menampung empat foto botol berlisensi yang sebelumnya dibundel. Atribusi sumber tersedia di `v1/credits/`. Nama parfum, deskripsi, dan data notes tetap tersedia dari katalog lokal. Foto baru memerlukan koneksi, dan tampilan menyediakan gambar cadangan jika foto gagal dimuat.
+
+File gambar dalam repo adalah sumber untuk unggahan berikutnya. Setelah menjalankan `npm run scrape:catalog`, unggah gambar dan kredit yang baru atau berubah ke jalur yang sama di Storage sebelum mendistribusikan APK yang memakai katalog baru. Nama dan alamat bucket ada di `src/domain/catalogImage.js`.
+
 ## Sumber parfum
 
 - [Scento Perfume API](https://www.scento.com/developers/perfume-api) menyediakan piramida notes tanpa API key. Detail parfum mencoba mengambil data API, memeriksa nama, merek dan konsentrasi, lalu memakai data lokal jika tersedia. Koneksi langsung belum bisa diverifikasi di lingkungan pengembangan ini.
@@ -24,7 +30,7 @@ Entri katalog memakai notes yang diterbitkan oleh merek saat aplikasi tidak dapa
 - [Black Orchid EDP](https://www.tomfordbeauty.com/products/black-orchid-eau-de-parfum)
 - [Dolce Garden EDP](https://www.nordstrom.com/s/dolce-and-gabbana-dolcegabbana-beauty-dolce-garden-eau-de-parfum/4905517)
 
-Foto notes tersimpan sebagai JPEG lokal di `assets/notes`. Foto bahan dari Wikimedia Commons memakai kredit yang terbawa di aplikasi dan tercatat di `src/domain/noteImageCredits.json`. Sebagian foto dipilih dari [koleksi Notewise](https://github.com/victorhisamitsu/notewise/tree/1962c3218c72f29b9ef4614b03a063dd2ae5a999/web/public/notes), lalu foto tambahan diambil langsung dari Wikimedia. Foto dipotong persegi dan diperkecil untuk ubin.
+File sumber foto notes tersedia di `assets/notes`. Kredit foto bahan dari Wikimedia Commons tercatat di `src/domain/noteImageCredits.json`. Sebagian foto dipilih dari [koleksi Notewise](https://github.com/victorhisamitsu/notewise/tree/1962c3218c72f29b9ef4614b03a063dd2ae5a999/web/public/notes), lalu foto tambahan diambil langsung dari Wikimedia. Foto dipotong persegi dan diperkecil untuk ubin.
 
 Visual vanilla, citrus, dan beberapa kelompok aroma disiapkan dari SVG Essenza. Musk, aldehydes, aquatic, dan mandora menggunakan ilustrasi. Nama seperti Sicilian Lemon dan Vanilla Absolute menampilkan foto bahan yang mewakili note tersebut. Jika API mengembalikan note baru yang belum memiliki aset, ubinnya tetap menampilkan nama dan ikon.
 

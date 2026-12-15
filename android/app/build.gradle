@@ -2,6 +2,10 @@ apply plugin: "com.android.application"
 apply plugin: "org.jetbrains.kotlin.android"
 apply plugin: "com.facebook.react"
 
+if (file("google-services.json").isFile()) {
+    apply plugin: "com.google.gms.google-services"
+}
+
 def trustedReleaseSetting = providers.environmentVariable('ESSENZA_ANDROID_TRUSTED_CERT_SHA256').orNull
 def releaseStorePath = providers.environmentVariable('ESSENZA_ANDROID_KEYSTORE').orNull
 def releaseStorePassword = providers.environmentVariable('ESSENZA_ANDROID_STORE_PASSWORD').orNull
@@ -196,6 +200,8 @@ android {
 }
 
 dependencies {
+    implementation(platform("com.google.firebase:firebase-bom:35.3.0"))
+    implementation("com.google.firebase:firebase-messaging")
     // The version of react-native is set by the React Native Gradle Plugin
     implementation("com.facebook.react:react-android")
 

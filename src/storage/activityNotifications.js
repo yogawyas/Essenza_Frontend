@@ -1,61 +1,71 @@
-import { NativeModules, PermissionsAndroid, Platform } from 'react-native';
-import { SupabaseAuthRepository } from '../../backend/client/auth';
-import { getSupabase } from '../../backend/client/supabase';
-import { listDeviceNotifications } from '../../backend/client/scentlistSocial';
+import { useEffect } from 'react';
+import {
+  AppState,
+  DeviceEventEmitter,
+  NativeModules,
+  PermissionsAndroid,
+  Platform,
+} from 'react-native';
 
-const native = NativeModules.EssenzaNotifications;
-let polling = null;
+export function useActivityNotifications(client, userId) {
+  useEffect(() => {
+    const native = NativeModules.EssenzaNotifications;
+    if (Platform.OS !== 'android' || !native || !userId) return;
 
-async function deliverActivity(userId) {
-  const client = getSupabase();
-  const before = await client.auth.getSession();
-  if (before.error || before.data?.session?.user?.id !== userId) return;
-  const events = await listDeviceNotifications();
-  const after = await client.auth.getSession();
-  if (after.error || after.data?.session?.user?.id !== userId) return;
-  const items = events.filter(item => item.kind === 'follow' || item.kind === 'save').map(item => {
-    const actor = item.actorName || 'Someone';
-    return {
-      id: item.id,
-      createdAt: item.createdAt,
-      message: item.kind === 'follow'
-        ? `${actor} started following you`
-        : `${actor} saved ${item.listTitle ? '“' + item.listTitle + '”' : 'your scentlist'}`,
+    let active = true;
+    let pending = false;
+    let retry = false;
+    let registeredToken;
+
+    const sync = async () => {
+      if (!active) return;
+      if (pending) {
+        retry = true;
+        return;
+      }
+      pending = true;
+      try {
+        const registration = await native.getRegistration(userId);
+        if (!active) return;
+        if (!registration) {
+          registeredToken = undefined;
+          return;
+        }
+        if (registration.token === registeredToken) return;
+        const { data, error } = await client.auth.getSession();
+        if (!active || error || data?.session?.user?.id !== userId) return;
+        const result = await client.rpc('register_essenza_push_device', {
+          p_user_id: userId,
+          p_installation: registration.installationId,
+          p_token: registration.token,
+        });
+        if (!result.error) registeredToken = registration.token;
+      } catch {
+        // A failure here must not block access to the account.
+      } finally {
+        pending = false;
+        if (retry) {
+          retry = false;
+          sync();
+        }
+      }
     };
-  });
-  await native.deliver(userId, JSON.stringify(items));
-}
 
-export async function syncActivity(userId) {
-  if (Platform.OS !== 'android' || !native || !userId) return;
-  if (polling) return polling;
-  polling = deliverActivity(userId).finally(() => { polling = null; });
-  return polling;
-}
-
-export async function startActivityNotifications(userId) {
-  if (Platform.OS !== 'android' || !native || !userId) return;
-  if (Platform.Version >= 33) {
-    await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
-  }
-  const auth = new SupabaseAuthRepository(getSupabase());
-  await auth.enqueueAuth(async () => {
-    const current = await auth.auth.getSession();
-    if (!current.error && current.data?.session?.user?.id === userId) {
-      await native.schedule(userId);
-    }
-  });
-  await syncActivity(userId);
-}
-
-export async function backgroundPoll({ userId }) {
-  if (!userId || !native) return;
-  try {
-    const client = getSupabase();
-    if (!client) return;
-    const { session } = await new SupabaseAuthRepository(client).load();
-    if (session?.userId === userId) await syncActivity(userId);
-  } catch {
-    // The next scheduled run retries transient network and session errors.
-  }
+    const appState = AppState.addEventListener('change', state => {
+      if (state === 'active') sync();
+    });
+    const token = DeviceEventEmitter.addListener('essenzaPushRegistrationChanged', sync);
+    const start = async () => {
+      if (Platform.Version >= 33) {
+        await PermissionsAndroid.request(PermissionsAndroid.PERMISSIONS.POST_NOTIFICATIONS);
+      }
+      sync();
+    };
+    start().catch(() => {});
+    return () => {
+      active = false;
+      appState.remove();
+      token.remove();
+    };
+  }, [client, userId]);
 }

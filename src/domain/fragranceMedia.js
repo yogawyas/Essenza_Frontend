@@ -1,20 +1,21 @@
+import { catalogImage } from './catalogImage';
 export const bottlePhotos = {
   'santal-33': require('../../assets/fragrance/santal-33.webp'),
   'black-orchid': require('../../assets/fragrance/black-orchid.webp'),
   'dolce-garden': require('../../assets/fragrance/dolce-garden.webp'),
-  'chanel-5': require('../../assets/fragrance/chanel-5.jpg'),
-  'ck-one': require('../../assets/fragrance/ck-one.jpg'),
+  'chanel-5': catalogImage('fragrance/chanel-5.jpg'),
+  'ck-one': catalogImage('fragrance/ck-one.jpg'),
   flowerbomb: {
     uri: 'https://us.viktor-rolf.com/dw/image/v2/AANG_PRD/on/demandware.static/-/Sites-vr-master-catalog/default/dw52a4b375/FB%20EDP%202024/01_vr_frag_fbb_edp_perfect_pdp_premium_packshot_100ml_1x1.webp?q=70&sfrm=jpg&sh=430&sm=cut&sw=430',
   },
-  'la-vie': require('../../assets/fragrance/la-vie.jpg'),
+  'la-vie': catalogImage('fragrance/la-vie.jpg'),
   'oud-wood': {
     uri: 'https://www.tomfordbeauty.com/cdn/shop/files/tf_sku_T1XF01_2000x2000_0.png?v=1792675585&width=480',
   },
   'gucci-guilty': {
     uri: 'https://media.gucci.com/style/DarkGray_Center_0_0_490x490/1545325204/563241_99999_0099_001_100_0000_Light-gucci-guilty-pour-femme-90ml-eau-de-parfum.jpg',
   },
-  'acqua-di-gio': require('../../assets/fragrance/acqua-di-gio.jpg'),
+  'acqua-di-gio': catalogImage('fragrance/acqua-di-gio.jpg'),
   'light-blue': {
     uri: 'https://www.sephora.com/productimages/sku/s2863249-main-zoom.jpg?imwidth=490',
   },

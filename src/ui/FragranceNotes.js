@@ -1,7 +1,8 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { getNoteArtwork } from '../domain/noteArtwork';
 import { notePhotos } from '../domain/scrapedCatalog';
+import { Icon } from './components';
 import { colors, s } from './theme';
 
 const sections = [
@@ -10,6 +11,22 @@ const sections = [
   ['base', 'Base notes'],
   ['general', 'Other notes'],
 ];
+
+function NotePhoto({ source }) {
+  const [failedSource, setFailedSource] = useState(null);
+  return source !== failedSource ? (
+    <Image
+      source={source}
+      resizeMode="cover"
+      style={styles.photo}
+      onError={() => setFailedSource(source)}
+    />
+  ) : (
+    <View style={[styles.photo, styles.placeholder]}>
+      <Icon name="drop" color={colors.muted} size={20} />
+    </View>
+  );
+}
 
 export function FragranceNotes({ notes }) {
   const available = sections.filter(([stage]) => notes?.[stage]?.length);
@@ -30,13 +47,7 @@ export function FragranceNotes({ notes }) {
               const photo = getNoteArtwork(note.name).source || notePhotos[note.id];
               return (
                 <View key={note.id} style={styles.note}>
-                  {photo ? (
-                    <Image
-                      source={photo}
-                      resizeMode="cover"
-                      style={styles.photo}
-                    />
-                  ) : null}
+                  {photo ? <NotePhoto source={photo} /> : null}
                   <Text style={[s.small, styles.label]}>{note.name}</Text>
                 </View>
               );
@@ -63,5 +74,6 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth,
   },
   photo: { width: '100%', height: 56 },
+  placeholder: { alignItems: 'center', justifyContent: 'center' },
   label: { textAlign: 'center', paddingHorizontal: 4, paddingVertical: 6 },
 });
