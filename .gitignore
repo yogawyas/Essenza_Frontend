@@ -90,3 +90,10 @@ yarn-error.log
 /android/app/google-services.json
 *firebase-adminsdk*.json
 service-account.json
+
+# Firebase service account dan private key
+essenza-ade21-5a7a23276edd.json
+*.pem
+
+# File sementara Supabase CLI
+**/supabase/.temp/

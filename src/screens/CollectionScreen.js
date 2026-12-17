@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Image, Keyboard, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Image, Keyboard, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { useRoute } from '@react-navigation/native';
 import LinearGradient from 'react-native-linear-gradient';
 import { CURATORS, fragranceById } from '../domain/catalog';
@@ -43,23 +43,38 @@ export function CollectionScreen() {
 function useCommentKeyboard() {
   const scrollRef = useRef(null);
   const commentFocused = useRef(false);
+  const [keyboardInset, setKeyboardInset] = useState(0);
+
+  const revealComment = () => {
+    if (commentFocused.current) {
+      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+    }
+  };
 
   useEffect(() => {
-    const subscription = Keyboard.addListener('keyboardDidShow', () => {
-      if (commentFocused.current) {
-        scrollRef.current?.scrollToEnd({ animated: true });
-      }
+    const show = Keyboard.addListener('keyboardDidShow', event => {
+      if (!commentFocused.current) return;
+      if (Platform.OS === 'android') setKeyboardInset(event.endCoordinates.height);
+      revealComment();
     });
-    return () => subscription.remove();
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardInset(0));
+    return () => { show.remove(); hide.remove(); };
   }, []);
 
   return {
     scrollRef,
+    keyboardInset,
+    onContentSizeChange: revealComment,
     onFocus: () => {
       commentFocused.current = true;
-      requestAnimationFrame(() => scrollRef.current?.scrollToEnd({ animated: true }));
+      const keyboard = Keyboard.metrics();
+      if (Platform.OS === 'android' && keyboard) setKeyboardInset(keyboard.height);
+      revealComment();
     },
-    onBlur: () => { commentFocused.current = false; },
+    onBlur: () => {
+      commentFocused.current = false;
+      setKeyboardInset(0);
+    },
   };
 }
 
@@ -108,6 +123,8 @@ function PublicCollection({ list, author }) {
       paper
       scrollRef={commentKeyboard.scrollRef}
       automaticallyAdjustKeyboardInsets
+      keyboardBottomInset={commentKeyboard.keyboardInset}
+      onContentSizeChange={commentKeyboard.onContentSizeChange}
       contentStyle={styles.publicContent}
       header={<PageHeader title="Collection" onBack={nav.goBack} bordered={false} />}
     >
@@ -236,6 +253,8 @@ function LocalCollectionScreen() {
     <DesignScreen
       scrollRef={commentKeyboard.scrollRef}
       automaticallyAdjustKeyboardInsets
+      keyboardBottomInset={commentKeyboard.keyboardInset}
+      onContentSizeChange={commentKeyboard.onContentSizeChange}
       header={<PageHeader title="Collection" onBack={nav.goBack} />}
     >
       {list ? (
